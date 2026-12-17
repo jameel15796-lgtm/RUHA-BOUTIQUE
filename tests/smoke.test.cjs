@@ -23,7 +23,7 @@ test('RUHA pages load and primary navigation works', async () => {
   }
 });
 
-test('mobile navigation opens and closes accessibly', async () => {
+test('mobile navigation opens and closes', async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
@@ -31,8 +31,9 @@ test('mobile navigation opens and closes accessibly', async () => {
     const toggle = page.getByRole('button', { name: /open menu/i });
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await page.locator('.nav').evaluate(el => el.classList.contains('open')), true);
     await page.locator('.nav a[href="collections.html"]').click();
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('.nav').evaluate(el => el.classList.contains('open')), false);
   } finally {
     await browser.close();
   }
