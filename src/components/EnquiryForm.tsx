@@ -10,6 +10,7 @@ interface EnquiryFormProps {
   defaultInterest?: string;
   productName?: string;
   preferredSize?: string;
+  department?: 'clothing' | 'jewellery' | 'accessories';
   compact?: boolean;
 }
 
@@ -26,10 +27,27 @@ const INTEREST_OPTIONS = [
   'Suits Collection',
   'Lehengas Collection',
   'Sarees Collection',
+  'Jewellery Collection',
+  'Fashion Accessories',
   'Bridal & Wedding Consultation',
   'General Boutique Enquiry',
   'Specific Creation Preview',
 ];
+
+function buildDefaultProductMessage(
+  productName: string,
+  preferredSize: string,
+  department: 'clothing' | 'jewellery' | 'accessories',
+) {
+  const sizePart = department === 'clothing' && preferredSize ? ` (preferred size: ${preferredSize})` : '';
+  const detailPart =
+    department === 'jewellery'
+      ? 'material, finish, dimensions'
+      : department === 'accessories'
+        ? 'material, finish, dimensions'
+        : 'exact fabric, embroidery details';
+  return `Hello, I would like to enquire about ${productName}${sizePart}. Could you please confirm ${detailPart}, availability, and pricing?`;
+}
 
 function isValidPhone(value: string) {
   const digits = value.replace(/\D/g, '');
@@ -40,6 +58,7 @@ export function EnquiryForm({
   defaultInterest = 'General Boutique Enquiry',
   productName = '',
   preferredSize = '',
+  department = 'clothing',
   compact = false,
 }: EnquiryFormProps) {
   const [name, setName] = useState('');
@@ -50,9 +69,7 @@ export function EnquiryForm({
     productName ? 'Specific Creation Preview' : defaultInterest,
   );
   const [message, setMessage] = useState(
-    productName
-      ? `Hello, I would like to enquire about ${productName}${preferredSize ? ` (preferred size: ${preferredSize})` : ''}. Could you please confirm exact fabric, embroidery details, availability, and pricing?`
-      : '',
+    productName ? buildDefaultProductMessage(productName, preferredSize, department) : '',
   );
   const [website, setWebsite] = useState(''); // spam honeypot
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -68,11 +85,9 @@ export function EnquiryForm({
   useEffect(() => {
     if (productName) {
       setInterest('Specific Creation Preview');
-      setMessage(
-        `Hello, I would like to enquire about ${productName}${preferredSize ? ` (preferred size: ${preferredSize})` : ''}. Could you please confirm exact fabric, embroidery details, availability, and pricing?`,
-      );
+      setMessage(buildDefaultProductMessage(productName, preferredSize, department));
     }
-  }, [productName, preferredSize]);
+  }, [productName, preferredSize, department]);
 
   function validateClient() {
     const errors: FieldErrors = {};
@@ -417,8 +432,10 @@ export function EnquiryForm({
           <Info size={16} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 3, color: 'var(--champagne)' }} />
           <p style={{ fontSize: 'var(--text-xs)' }}>
             Enquiring about: <strong>{productName}</strong>
-            {preferredSize ? ` — Preferred size: ${preferredSize}` : ''}. Exact fabric, embroidery
-            specification, pricing, and availability will be confirmed directly.
+            {department === 'clothing' && preferredSize ? ` — Preferred size: ${preferredSize}` : ''}.{' '}
+            {department === 'clothing'
+              ? 'Exact fabric, embroidery specification, pricing, and availability will be confirmed directly.'
+              : 'Exact material, finish, dimensions, pricing, and availability will be confirmed directly.'}
           </p>
         </div>
       )}

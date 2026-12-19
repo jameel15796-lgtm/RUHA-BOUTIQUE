@@ -1,6 +1,8 @@
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteConfigProvider } from './context/SiteConfigContext';
+import { WishlistProvider } from './context/WishlistContext';
+import { EnquiryBagProvider } from './context/EnquiryBagContext';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { CollectionsPage } from './pages/CollectionsPage';
@@ -19,6 +21,11 @@ function AnimatedRoutes() {
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<HomePage />} />
         <Route path="/collections" element={<CollectionsPage />} />
+        <Route path="/everyday-edit" element={<CollectionsPage presetDepartment="clothing" presetDivision="everyday" />} />
+        <Route path="/signature-collection" element={<CollectionsPage presetDepartment="clothing" presetDivision="signature" />} />
+        <Route path="/jewellery" element={<CollectionsPage presetDepartment="jewellery" />} />
+        <Route path="/accessories" element={<CollectionsPage presetDepartment="accessories" />} />
+        <Route path="/occasions" element={<CollectionsPage presetOccasionsView />} />
         <Route path="/product/:slug" element={<ProductDetailPage />} />
         <Route path="/our-story" element={<OurStoryPage />} />
         <Route path="/craftsmanship" element={<CraftsmanshipPage />} />
@@ -37,11 +44,15 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <SiteConfigProvider>
-        <BrowserRouter>
-          <Layout>
-            <AnimatedRoutes />
-          </Layout>
-        </BrowserRouter>
+        <WishlistProvider>
+          <EnquiryBagProvider>
+            <BrowserRouter>
+              <Layout>
+                <AnimatedRoutes />
+              </Layout>
+            </BrowserRouter>
+          </EnquiryBagProvider>
+        </WishlistProvider>
       </SiteConfigProvider>
     </MotionConfig>
   );

@@ -1,0 +1,2 @@
+# Cloudflare Pages SPA routing — serve index.html for all client-side React Router routes
+/*    /index.html   200

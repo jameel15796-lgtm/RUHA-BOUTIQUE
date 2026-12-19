@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CreationItem } from '../data/catalog';
+import { Check, Heart, ShoppingBag } from 'lucide-react';
+import { CreationItem, PRICE_TIER_LABELS } from '../data/catalog';
+import { useWishlist } from '../context/WishlistContext';
+import { useEnquiryBag } from '../context/EnquiryBagContext';
 import {
   buildWhatsAppProductMessage,
   getAbsoluteProductUrl,
@@ -9,8 +12,10 @@ import { EASE_SILK, STAGE_REVEAL_VIEWPORT } from '../motion/principles';
 import { WhatsAppEnquiryButton } from './WhatsAppEnquiryButton';
 
 function getShortBadge(label: string): string {
-  if (label.toLowerCase().includes('reference')) return 'Reference';
-  if (label.toLowerCase().includes('slot')) return 'Slot';
+  const lower = label.toLowerCase();
+  if (lower.includes('awaiting')) return 'Archive';
+  if (lower.includes('reference')) return 'Reference';
+  if (lower.includes('slot')) return 'Slot';
   return 'Preview';
 }
 
@@ -18,23 +23,41 @@ export function ProductCard({
   item,
   index = 0,
   animateOnMount = false,
+  variant = 'grid',
 }: {
   item: CreationItem;
   index?: number;
   animateOnMount?: boolean;
+  variant?: 'grid' | 'carousel';
 }) {
+  const { isSaved, toggleSaved } = useWishlist();
+  const { isInBag, toggleBagItem } = useEnquiryBag();
+  const saved = isSaved(item.id);
+  const inBag = isInBag(item.id);
+  const isCarousel = variant === 'carousel';
+
   const primaryImage = item.images[0];
   const secondaryImage = item.images[1]?.src ? item.images[1] : null;
   const target = { opacity: 1, y: 0 };
 
-  const collectionTitle = item.collection.charAt(0).toUpperCase() + item.collection.slice(1);
+  const collectionTitle =
+    item.collection.charAt(0).toUpperCase() + item.collection.slice(1);
   const waMessage = buildWhatsAppProductMessage({
     name: item.name,
-    category: collectionTitle,
+    category: `${collectionTitle}${item.division ? ` — ${item.division === 'everyday' ? 'Everyday Edit' : 'Signature Collection'}` : ''}`,
     referenceCode: item.referenceCode,
     url: getAbsoluteProductUrl(item.slug),
     colorSummary: item.colorSummary,
   });
+
+  const divisionTag =
+    item.department === 'clothing'
+      ? item.division === 'everyday'
+        ? 'Everyday Edit'
+        : 'Signature'
+      : item.department === 'jewellery'
+        ? PRICE_TIER_LABELS[item.priceTier]
+        : 'Accessory';
 
   return (
     <motion.article
@@ -42,17 +65,32 @@ export function ProductCard({
       {...(animateOnMount
         ? { animate: target }
         : { whileInView: target, viewport: STAGE_REVEAL_VIEWPORT })}
-      transition={{ duration: 0.58, delay: Math.min(index * 0.04, 0.2), ease: EASE_SILK }}
-      style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '0.6rem' }}
+      transition={{ duration: 0.56, delay: Math.min(index * 0.035, 0.18), ease: EASE_SILK }}
+      style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '0.55rem', position: 'relative' }}
     >
+      {/* Wishlist / Save Heart (outside link so tapping never navigates) */}
+      <button
+        type="button"
+        onClick={() => toggleSaved(item.id)}
+        aria-label={saved ? `Remove ${item.name} from saved` : `Save ${item.name}`}
+        aria-pressed={saved}
+        className={`wishlist-btn ${saved ? 'wishlist-btn--active' : ''}`}
+      >
+        <Heart
+          size={15}
+          strokeWidth={1.6}
+          fill={saved ? 'currentColor' : 'none'}
+        />
+      </button>
+
       <Link
         to={`/product/${item.slug}`}
         className="touch-zoom-trigger"
-        style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', flex: 1 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', flex: 1 }}
         aria-label={`View ${item.name}`}
       >
         <div
-          className="frame-3-4 touch-zoom-frame"
+          className={`frame-3-4 touch-zoom-frame ${isCarousel ? 'card-frame-rounded' : ''}`}
           style={{ position: 'relative' }}
         >
           <img
@@ -78,8 +116,8 @@ export function ProductCard({
               position: 'absolute',
               top: '0.5rem',
               left: '0.5rem',
-              padding: '0.22rem 0.48rem',
-              fontSize: '0.56rem',
+              padding: '0.2rem 0.45rem',
+              fontSize: '0.54rem',
               letterSpacing: '0.1em',
               zIndex: 2,
             }}
@@ -88,15 +126,15 @@ export function ProductCard({
           </span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem', flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
             <span
               className="caption-meta"
-              style={{ color: 'var(--champagne)', fontSize: '0.62rem', letterSpacing: '0.1em' }}
+              style={{ color: 'var(--champagne)', fontSize: '0.6rem', letterSpacing: '0.1em' }}
             >
-              {collectionTitle}
+              {divisionTag}
             </span>
-            <span className="caption-meta" style={{ fontSize: '0.6rem', letterSpacing: '0.08em' }}>
+            <span className="caption-meta" style={{ fontSize: '0.58rem', letterSpacing: '0.07em' }}>
               {item.referenceCode}
             </span>
           </div>
@@ -104,28 +142,64 @@ export function ProductCard({
           <h3 className="product-card__title">{item.name}</h3>
           <p className="product-card__note">{item.shortNote}</p>
 
-          <p
+          <div
             style={{
-              fontSize: '0.62rem',
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              color: 'var(--umber-light)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.35rem',
               marginTop: 'auto',
-              paddingTop: '0.15rem',
+              paddingTop: '0.2rem',
             }}
           >
-            Sizes: S · M · L (confirm on enquiry)
-          </p>
+            <span
+              style={{
+                fontSize: isCarousel ? '0.72rem' : '0.62rem',
+                letterSpacing: isCarousel ? '0.02em' : '0.08em',
+                textTransform: isCarousel ? 'none' : 'uppercase',
+                fontWeight: isCarousel ? 500 : 400,
+                color: isCarousel ? 'var(--espresso)' : 'var(--umber-light)',
+              }}
+            >
+              {isCarousel
+                ? 'Price on enquiry'
+                : item.department === 'clothing'
+                  ? 'Sizes: S · M · L'
+                  : item.components?.[0] || collectionTitle}
+            </span>
+          </div>
         </div>
       </Link>
 
-      <WhatsAppEnquiryButton
-        message={waMessage}
-        label="Enquire on WhatsApp"
-        compactLabel="WhatsApp"
-        variant="card"
-        subjectTitle={item.name}
-      />
+      {isCarousel ? (
+        <div className="product-card__carousel-actions">
+          <WhatsAppEnquiryButton
+            message={waMessage}
+            label="WhatsApp"
+            compactLabel="WhatsApp"
+            variant="card"
+            subjectTitle={item.name}
+          />
+          <button
+            type="button"
+            onClick={() => toggleBagItem(item.id, item.department === 'clothing' ? 'Medium' : undefined)}
+            aria-label={inBag ? `Remove ${item.name} from enquiry bag` : `Add ${item.name} to enquiry bag`}
+            aria-pressed={inBag}
+            className={`card-bag-btn ${inBag ? 'card-bag-btn--active' : ''}`}
+          >
+            {inBag ? <Check size={13} strokeWidth={2} /> : <ShoppingBag size={13} strokeWidth={1.6} />}
+            <span>{inBag ? 'In Bag' : 'Bag'}</span>
+          </button>
+        </div>
+      ) : (
+        <WhatsAppEnquiryButton
+          message={waMessage}
+          label="Enquire on WhatsApp"
+          compactLabel="WhatsApp"
+          variant="card"
+          subjectTitle={item.name}
+        />
+      )}
     </motion.article>
   );
 }

@@ -1,40 +1,228 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Mail, Menu, X } from 'lucide-react';
-import { SITE_INFO } from '../data/catalog';
-import { useSiteConfig } from '../context/SiteConfigContext';
 import {
-  ARC_MENU_ITEM_VARIANTS,
-  EASE_SILK,
-  SPRING_SNAPPY,
-  SQUASH_STRETCH_TAP,
-} from '../motion/principles';
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Heart,
+  Mail,
+  Menu,
+  MessageCircle,
+  Search,
+  ShoppingBag,
+  User,
+  X,
+} from 'lucide-react';
+import {
+  ACCESSORIES_SUBCATEGORIES,
+  EVERYDAY_SUBCATEGORIES,
+  JEWELLERY_SUBCATEGORIES,
+  OCCASIONS,
+  SIGNATURE_SUBCATEGORIES,
+  SITE_INFO,
+} from '../data/catalog';
+import { useSiteConfig } from '../context/SiteConfigContext';
+import { useWishlist } from '../context/WishlistContext';
+import { useEnquiryBag } from '../context/EnquiryBagContext';
+import {
+  buildWhatsAppCollectionMessage,
+  buildWhatsAppUrl,
+  getAbsoluteCurrentUrl,
+  resolveWhatsAppNumber,
+} from '../config/whatsapp';
+import { EASE_SILK, SPRING_SNAPPY, SQUASH_STRETCH_TAP } from '../motion/principles';
 import { ConfirmationBloom, ScrollProgressThread } from './MotionPrimitives';
+import { SearchOverlay } from './SearchOverlay';
+import { WishlistDrawer } from './WishlistDrawer';
+import { EnquiryBagDrawer } from './EnquiryBagDrawer';
+import { AccountModal } from './AccountModal';
 
-const NAV_LEFT = [
-  { label: 'Collections', to: '/collections' },
-  { label: 'Our Story', to: '/our-story' },
-  { label: 'Craftsmanship', to: '/craftsmanship' },
-];
+type MegaKey = 'women' | 'jewellery' | 'accessories' | 'occasions' | null;
 
-const NAV_RIGHT = [
-  { label: 'Journal', to: '/journal' },
-  { label: 'Contact', to: '/contact' },
-];
+interface MegaConfig {
+  columns: Array<{ title: string; links: Array<{ label: string; to: string }> }>;
+  cards: Array<{ title: string; subtitle: string; image: string; to: string }>;
+}
 
-const ALL_NAV = [...NAV_LEFT, ...NAV_RIGHT];
+const MEGA_MENUS: Record<Exclude<MegaKey, null>, MegaConfig> = {
+  women: {
+    columns: [
+      {
+        title: 'Two Clothing Edits',
+        links: [
+          { label: 'The Everyday Edit', to: '/everyday-edit' },
+          { label: 'The Signature Collection', to: '/signature-collection' },
+          { label: 'All Women’s Fashion', to: '/collections?department=clothing' },
+          { label: 'New Preview Editions', to: '/collections?department=clothing&view=preview' },
+        ],
+      },
+      {
+        title: 'Everyday Categories',
+        links: EVERYDAY_SUBCATEGORIES.map((s) => ({
+          label: s.label,
+          to: `/collections?department=clothing&division=everyday&sub=${s.slug}`,
+        })),
+      },
+      {
+        title: 'Signature Categories',
+        links: SIGNATURE_SUBCATEGORIES.map((s) => ({
+          label: s.label,
+          to: `/collections?department=clothing&division=signature&sub=${s.slug}`,
+        })),
+      },
+    ],
+    cards: [
+      {
+        title: 'The Everyday Edit',
+        subtitle: 'Easy-wearing elegance',
+        image: '/images/product-suit-01.jpg',
+        to: '/everyday-edit',
+      },
+      {
+        title: 'Signature Collection',
+        subtitle: 'Heirloom embroidery',
+        image: '/images/ref-lehenga-ivory-couture.jpg',
+        to: '/signature-collection',
+      },
+    ],
+  },
+  jewellery: {
+    columns: [
+      {
+        title: 'Jewellery Categories',
+        links: JEWELLERY_SUBCATEGORIES.slice(0, 6).map((s) => ({
+          label: s.label,
+          to: `/collections?department=jewellery&sub=${s.slug}`,
+        })),
+      },
+      {
+        title: 'By Style & Occasion',
+        links: [
+          ...JEWELLERY_SUBCATEGORIES.slice(6).map((s) => ({
+            label: s.label,
+            to: `/collections?department=jewellery&sub=${s.slug}`,
+          })),
+          { label: 'All Jewellery', to: '/jewellery' },
+        ],
+      },
+      {
+        title: 'Price Tiers',
+        links: [
+          { label: 'Accessible Edit', to: '/collections?department=jewellery&tier=accessible' },
+          { label: 'Elevated Craft', to: '/collections?department=jewellery&tier=elevated' },
+          { label: 'Statement / Bridal', to: '/collections?department=jewellery&tier=statement' },
+        ],
+      },
+    ],
+    cards: [
+      {
+        title: 'Everyday Jewellery',
+        subtitle: 'Light daily accents',
+        image: '/images/placeholder-earrings.svg',
+        to: '/collections?department=jewellery&tier=accessible',
+      },
+      {
+        title: 'Bridal Jewellery',
+        subtitle: 'Ceremonial pairings',
+        image: '/images/placeholder-bridal-jewellery.svg',
+        to: '/collections?department=jewellery&sub=bridal-jewellery',
+      },
+    ],
+  },
+  accessories: {
+    columns: [
+      {
+        title: 'Shop Accessories',
+        links: [
+          { label: 'All Accessories', to: '/accessories' },
+          ...ACCESSORIES_SUBCATEGORIES.map((s) => ({
+            label: s.label,
+            to: `/collections?department=accessories&sub=${s.slug}`,
+          })),
+        ],
+      },
+      {
+        title: 'Pair With',
+        links: [
+          { label: 'Luxury Sarees', to: '/collections?department=clothing&division=signature&sub=luxury-sarees' },
+          { label: 'Designer Lehengas', to: '/collections?department=clothing&division=signature&sub=designer-lehengas' },
+          { label: 'Everyday Suits', to: '/collections?department=clothing&division=everyday' },
+        ],
+      },
+    ],
+    cards: [
+      {
+        title: 'Clutches & Potlis',
+        subtitle: 'Evening accents',
+        image: '/images/placeholder-accessories.svg',
+        to: '/collections?department=accessories&sub=clutches',
+      },
+      {
+        title: 'Embroidered Dupattas',
+        subtitle: 'Scalloped border craft',
+        image: '/images/product-suit-01-detail.jpg',
+        to: '/collections?department=accessories&sub=dupattas',
+      },
+    ],
+  },
+  occasions: {
+    columns: [
+      {
+        title: 'Daily & Festive',
+        links: OCCASIONS.slice(0, 4).map((o) => ({
+          label: o.label,
+          to: `/collections?occasion=${o.slug}`,
+        })),
+      },
+      {
+        title: 'Wedding Celebrations',
+        links: OCCASIONS.slice(4).map((o) => ({
+          label: o.label,
+          to: `/collections?occasion=${o.slug}`,
+        })),
+      },
+    ],
+    cards: [
+      {
+        title: 'Bridal & Reception',
+        subtitle: 'Signature dressing',
+        image: '/images/collection-lehengas.jpg',
+        to: '/collections?occasion=bridal',
+      },
+      {
+        title: 'Wedding Guest',
+        subtitle: 'Sarees & fine accents',
+        image: '/images/ref-saree-arch.jpg',
+        to: '/collections?occasion=wedding-guest',
+      },
+    ],
+  },
+};
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const siteConfig = useSiteConfig();
+  const { savedIds, setDrawerOpen: setWishlistOpen } = useWishlist();
+  const { count: bagCount, setDrawerOpen: setBagOpen } = useEnquiryBag();
+
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openMobileGroup, setOpenMobileGroup] = useState<string | null>('women');
+  const [activeMega, setActiveMega] = useState<MegaKey>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
-  // Newsletter state connected to real /api/newsletter backend
+  // Newsletter state
   const [nlEmail, setNlEmail] = useState('');
   const [nlStatus, setNlStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [nlMessage, setNlMessage] = useState('');
+
+  const waNumber = resolveWhatsAppNumber(siteConfig.whatsapp);
+  const headerWaUrl = buildWhatsAppUrl(
+    waNumber,
+    buildWhatsAppCollectionMessage('RUHA BOUTIQUE', getAbsoluteCurrentUrl()),
+  );
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -45,6 +233,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMenuOpen(false);
+    setActiveMega(null);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname, location.search]);
 
@@ -88,9 +277,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       if (data.status === 'subscribed') setNlEmail('');
     } catch {
       setNlStatus('error');
-      setNlMessage(
-        'The enquiry server is currently unreachable. Please start the local API server or try again shortly.',
-      );
+      setNlMessage('The enquiry server is currently unreachable. Please try again shortly.');
     }
   }
 
@@ -100,229 +287,387 @@ export function Layout({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
 
-      <div className="announcement-bar" role="region" aria-label="Boutique announcement">
-        {SITE_INFO.announcement}
+      {/* Slim Tier 1 Utility Bar (Women's Fashion · Jewellery · Accessories · Occasions ONLY) */}
+      <div className="utility-bar" role="region" aria-label="Departments and assistance">
+        <div className="container utility-bar__inner">
+          <div className="utility-depts">
+            <Link to="/collections?department=clothing" className="utility-link">Women&rsquo;s Fashion</Link>
+            <span aria-hidden="true" style={{ opacity: 0.35 }}>·</span>
+            <Link to="/jewellery" className="utility-link">Jewellery</Link>
+            <span aria-hidden="true" style={{ opacity: 0.35 }}>·</span>
+            <Link to="/accessories" className="utility-link">Accessories</Link>
+            <span className="utility-hide-xs" aria-hidden="true" style={{ opacity: 0.35 }}>·</span>
+            <Link to="/occasions" className="utility-link utility-hide-xs">Occasions</Link>
+          </div>
+          <div className="utility-concierge">
+            <span>{SITE_INFO.announcement}</span>
+            {headerWaUrl && (
+              <a
+                href={headerWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--champagne-light)', whiteSpace: 'nowrap' }}
+              >
+                <MessageCircle size={12} strokeWidth={1.6} />
+                <span>WhatsApp +{waNumber}</span>
+              </a>
+            )}
+          </div>
+        </div>
       </div>
 
-      <header className={`site-header ${scrolled ? 'site-header--scrolled' : ''}`}>
-        <div className="container site-header__inner">
-          {/* Left Desktop Navigation */}
-          <nav className="nav-group" aria-label="Primary navigation">
-            {NAV_LEFT.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`}
-              >
-                {({ isActive }) => (
-                  <>
-                    <span>{item.label}</span>
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-active-underline"
-                        className="nav-link__underline"
-                        transition={SPRING_SNAPPY}
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-
-          {/* Mobile Menu Toggle */}
+      {/* Main 3-Tier Luxury Commerce Header (Tier 2: Brand + Search + Icons | Tier 3: Category Strip) */}
+      <header
+        className={`site-header site-header--luxury ${scrolled ? 'site-header--scrolled' : ''}`}
+        onMouseLeave={() => setActiveMega(null)}
+      >
+        {/* Tier 2: Logo, Prominent Search Bar, Account / Wishlist / Enquiry Bag / WhatsApp */}
+        <div className="container header-main-row">
+          {/* Mobile menu trigger */}
           <motion.button
             type="button"
             className="mobile-menu-trigger"
             onClick={() => setMenuOpen(true)}
             aria-label="Open navigation menu"
             aria-expanded={menuOpen}
-            aria-controls="mobile-navigation-drawer"
             whileTap={SQUASH_STRETCH_TAP}
           >
             <Menu size={22} strokeWidth={1.5} />
           </motion.button>
 
-          {/* Centered Brand Logo */}
-          <motion.div whileHover={{ scale: 1.018 }} whileTap={SQUASH_STRETCH_TAP} transition={SPRING_SNAPPY}>
-            <Link to="/" className="brand-mark" aria-label="RUHA BOUTIQUE Home">
-              <span className="brand-mark__word">RUHA</span>
-              <span className="brand-mark__sub">Boutique</span>
-            </Link>
-          </motion.div>
-
-          {/* Right Desktop Navigation */}
-          <nav className="nav-group nav-group--right" aria-label="Secondary navigation">
-            {NAV_RIGHT.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`}
-              >
-                {({ isActive }) => (
-                  <>
-                    <span>{item.label}</span>
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-active-underline"
-                        className="nav-link__underline"
-                        transition={SPRING_SNAPPY}
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-            <Link
-              to="/contact"
-              className="btn btn-outline"
-              style={{ minHeight: '38px', padding: '0.5rem 1.15rem', fontSize: '0.68rem' }}
-            >
-              Enquire
-            </Link>
-          </nav>
-
-          {/* Mobile Right Shortcut */}
-          <Link to="/contact" className="mobile-enquire-shortcut" aria-label="Enquire">
-            Enquire
+          {/* Brand Wordmark */}
+          <Link to="/" className="brand-mark header-brand" aria-label="RUHA BOUTIQUE Home">
+            <span className="brand-mark__word">RUHA</span>
+            <span className="brand-mark__sub">Boutique</span>
           </Link>
+
+          {/* Centered Desktop Search Bar */}
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="header-search-bar"
+            aria-label="Search suits, lehengas, sarees, jewellery and more"
+          >
+            <Search size={16} strokeWidth={1.5} style={{ color: 'var(--umber)', flexShrink: 0 }} />
+            <span className="header-search-bar__placeholder">
+              Search suits, lehengas, sarees, jhumkas &amp; occasions&hellip;
+            </span>
+          </button>
+
+          {/* Right Action Icons: Search (mobile), Account, Wishlist, Enquiry Bag, WhatsApp */}
+          <div className="header-actions">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search products"
+              className="header-icon-btn header-search-mobile-btn"
+            >
+              <Search size={18} strokeWidth={1.5} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAccountOpen(true)}
+              aria-label="Account and client concierge"
+              className="header-icon-btn header-account-btn"
+            >
+              <User size={18} strokeWidth={1.5} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWishlistOpen(true)}
+              aria-label={`Saved pieces (${savedIds.length})`}
+              className="header-icon-btn"
+              style={{ position: 'relative' }}
+            >
+              <Heart size={18} strokeWidth={1.5} />
+              {savedIds.length > 0 && (
+                <span className="wishlist-badge">{savedIds.length}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setBagOpen(true)}
+              aria-label={`Enquiry bag (${bagCount})`}
+              className="header-icon-btn"
+              style={{ position: 'relative' }}
+            >
+              <ShoppingBag size={18} strokeWidth={1.5} />
+              {bagCount > 0 && (
+                <span className="wishlist-badge wishlist-badge--espresso">{bagCount}</span>
+              )}
+            </button>
+
+            {headerWaUrl && (
+              <a
+                href={headerWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Chat with RUHA BOUTIQUE on WhatsApp"
+                className="header-wa-circle"
+              >
+                <MessageCircle size={16} strokeWidth={1.8} />
+              </a>
+            )}
+          </div>
         </div>
+
+        {/* Tier 3: Horizontal Category Sub-Nav Strip with Mega-Menus */}
+        <div className="header-subnav-bar">
+          <nav className="container header-subnav" aria-label="Category navigation">
+            <Link to="/collections?view=preview" className="nav-link header-subnav__link header-subnav__link--accent">
+              New
+            </Link>
+            <Link to="/everyday-edit" className="nav-link header-subnav__link">
+              Everyday Edit
+            </Link>
+            <Link to="/signature-collection" className="nav-link header-subnav__link">
+              Signature
+            </Link>
+
+            {([
+              { key: 'women' as const, label: 'Women’s Fashion', to: '/collections?department=clothing' },
+              { key: 'jewellery' as const, label: 'Jewellery', to: '/jewellery' },
+              { key: 'accessories' as const, label: 'Accessories', to: '/accessories' },
+              { key: 'occasions' as const, label: 'Occasions', to: '/occasions' },
+            ]).map((item) => (
+              <div
+                key={item.key}
+                className="mega-nav-item"
+                onMouseEnter={() => setActiveMega(item.key)}
+                onFocus={() => setActiveMega(item.key)}
+              >
+                <Link
+                  to={item.to}
+                  className={`nav-link header-subnav__link mega-trigger ${activeMega === item.key ? 'nav-link--active' : ''}`}
+                  aria-expanded={activeMega === item.key}
+                >
+                  <span>{item.label}</span>
+                  <ChevronDown size={11} strokeWidth={1.5} style={{ opacity: 0.65 }} />
+                </Link>
+              </div>
+            ))}
+
+            <NavLink to="/collections?department=clothing&category=suits" className="nav-link header-subnav__link">
+              Suits
+            </NavLink>
+            <NavLink to="/collections?department=clothing&category=lehengas" className="nav-link header-subnav__link">
+              Lehengas
+            </NavLink>
+            <NavLink to="/collections?department=clothing&category=sarees" className="nav-link header-subnav__link">
+              Sarees
+            </NavLink>
+            <NavLink to="/our-story" className={({ isActive }) => `nav-link header-subnav__link ${isActive ? 'nav-link--active' : ''}`}>
+              Our Story
+            </NavLink>
+            <NavLink to="/craftsmanship" className={({ isActive }) => `nav-link header-subnav__link ${isActive ? 'nav-link--active' : ''}`}>
+              Craft
+            </NavLink>
+          </nav>
+        </div>
+
+        {/* Desktop Mega-Menu Dropdown Panel */}
+        <AnimatePresence>
+          {activeMega && (
+            <motion.div
+              key={activeMega}
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SILK }}
+              className="mega-dropdown"
+              role="region"
+              aria-label={`${activeMega} menu`}
+            >
+              <div className="container mega-dropdown__inner">
+                <div className="mega-dropdown__cols">
+                  {MEGA_MENUS[activeMega].columns.map((col) => (
+                    <div key={col.title} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                      <p className="mega-col-title">{col.title}</p>
+                      <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                        {col.links.map((link) => (
+                          <li key={link.label}>
+                            <Link
+                              to={link.to}
+                              onClick={() => setActiveMega(null)}
+                              className="mega-link"
+                            >
+                              {link.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mega-dropdown__cards">
+                  {MEGA_MENUS[activeMega].cards.map((card) => (
+                    <Link
+                      key={card.title}
+                      to={card.to}
+                      onClick={() => setActiveMega(null)}
+                      className="touch-zoom-trigger mega-card"
+                    >
+                      <div className="frame-3-4 touch-zoom-frame">
+                        <img
+                          src={card.image}
+                          alt={card.title}
+                          className="frame-cover-img touch-zoom-img"
+                        />
+                      </div>
+                      <span className="mega-card__title">{card.title}</span>
+                      <span className="mega-card__sub">{card.subtitle}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <ScrollProgressThread />
       </header>
 
-      {/* Mobile Full-Screen Arc Drawer (Principle 4: Pose to Pose, Principle 7: Moving in Arcs) */}
+      {/* Mobile Full-Screen Accordion Drawer */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div
-            id="mobile-navigation-drawer"
             role="dialog"
             aria-modal="true"
-            aria-label="Site navigation"
+            aria-label="Mobile site navigation"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: EASE_SILK }}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 150,
-              backgroundColor: 'var(--espresso-deep)',
-              color: 'var(--ivory)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              padding: '1.5rem var(--gutter) 2.5rem',
-            }}
+            transition={{ duration: 0.24 }}
+            className="mobile-drawer"
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Link
-                to="/"
-                className="brand-mark"
-                style={{ alignItems: 'flex-start' }}
-                onClick={() => setMenuOpen(false)}
-              >
-                <span className="brand-mark__word" style={{ color: 'var(--ivory)' }}>
-                  RUHA
-                </span>
-                <span className="brand-mark__sub" style={{ color: 'var(--champagne-light)' }}>
-                  Boutique
-                </span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '1rem', borderBottom: '1px solid rgba(250,246,240,0.14)' }}>
+              <Link to="/" className="brand-mark" style={{ alignItems: 'flex-start' }} onClick={() => setMenuOpen(false)}>
+                <span className="brand-mark__word" style={{ color: 'var(--ivory)' }}>RUHA</span>
+                <span className="brand-mark__sub" style={{ color: 'var(--champagne-light)' }}>Boutique</span>
               </Link>
-              <motion.button
+              <button
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setMenuOpen(false)}
-                whileTap={SQUASH_STRETCH_TAP}
-                style={{
-                  width: 44,
-                  height: 44,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--ivory)',
-                }}
+                style={{ width: 42, height: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ivory)' }}
               >
                 <X size={24} strokeWidth={1.4} />
-              </motion.button>
+              </button>
             </div>
 
-            <nav aria-label="Mobile menu links" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-              <motion.div
-                custom={0}
-                variants={ARC_MENU_ITEM_VARIANTS}
-                initial="closed"
-                animate="open"
-              >
-                <Link
-                  to="/"
-                  onClick={() => setMenuOpen(false)}
-                  className="heading-lg"
-                  style={{ display: 'block', paddingBlock: '0.65rem', borderBottom: '1px solid rgba(250,246,240,0.1)' }}
-                >
-                  Home
-                </Link>
-              </motion.div>
-              {ALL_NAV.map((item, idx) => (
-                <motion.div
-                  key={item.to}
-                  custom={idx + 1}
-                  variants={ARC_MENU_ITEM_VARIANTS}
-                  initial="closed"
-                  animate="open"
-                >
-                  <Link
-                    to={item.to}
-                    onClick={() => setMenuOpen(false)}
-                    className="heading-lg"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingBlock: '0.65rem',
-                      borderBottom: '1px solid rgba(250,246,240,0.1)',
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    <ArrowRight size={18} strokeWidth={1.25} style={{ color: 'var(--champagne-light)' }} />
-                  </Link>
-                </motion.div>
-              ))}
-            </nav>
+            <div style={{ flex: 1, overflowY: 'auto', paddingBlock: '0.75rem' }}>
+              {[
+                { key: 'women', title: 'Women’s Fashion', links: MEGA_MENUS.women.columns.flatMap((c) => c.links) },
+                { key: 'jewellery', title: 'Jewellery', links: MEGA_MENUS.jewellery.columns[0].links.concat(MEGA_MENUS.jewellery.columns[1].links) },
+                { key: 'accessories', title: 'Accessories', links: MEGA_MENUS.accessories.columns[0].links },
+                { key: 'occasions', title: 'Shop by Occasion', links: OCCASIONS.map((o) => ({ label: o.label, to: `/collections?occasion=${o.slug}` })) },
+              ].map((group) => {
+                const isOpen = openMobileGroup === group.key;
+                return (
+                  <div key={group.key} style={{ borderBottom: '1px solid rgba(250,246,240,0.12)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenMobileGroup(isOpen ? null : group.key)}
+                      aria-expanded={isOpen}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingBlock: '0.95rem',
+                        color: 'var(--ivory)',
+                        fontFamily: 'var(--font-serif)',
+                        fontSize: '1.4rem',
+                      }}
+                    >
+                      <span>{group.title}</span>
+                      <ChevronDown
+                        size={18}
+                        style={{
+                          color: 'var(--champagne-light)',
+                          transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform 220ms ease',
+                        }}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', paddingBottom: '0.9rem', paddingLeft: '0.5rem' }}>
+                        {group.links.map((link) => (
+                          <Link
+                            key={link.label + link.to}
+                            to={link.to}
+                            onClick={() => setMenuOpen(false)}
+                            style={{ paddingBlock: '0.35rem', fontSize: 'var(--text-sm)', color: 'rgba(250,246,240,0.78)' }}
+                          >
+                            {link.label}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
-            <motion.div
-              custom={7}
-              variants={ARC_MENU_ITEM_VARIANTS}
-              initial="closed"
-              animate="open"
-              style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
-            >
-              <p className="caption-meta" style={{ color: 'var(--champagne-light)' }}>
-                Collections
-              </p>
-              <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
-                {['suits', 'lehengas', 'sarees'].map((slug) => (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', paddingTop: '1rem' }}>
+                {[
+                  { label: 'Our Story (25-Year Legacy)', to: '/our-story' },
+                  { label: 'Craftsmanship', to: '/craftsmanship' },
+                  { label: 'Journal', to: '/journal' },
+                  { label: 'Contact & Enquiries', to: '/contact' },
+                ].map((link) => (
                   <Link
-                    key={slug}
-                    to={`/collections?category=${slug}`}
+                    key={link.to}
+                    to={link.to}
                     onClick={() => setMenuOpen(false)}
-                    style={{
-                      fontSize: 'var(--text-sm)',
-                      color: 'rgba(250,246,240,0.78)',
-                      textTransform: 'capitalize',
-                      minHeight: 40,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                    }}
+                    style={{ paddingBlock: '0.55rem', fontSize: 'var(--text-sm)', color: 'var(--champagne-light)', letterSpacing: '0.08em' }}
                   >
-                    {slug}
+                    {link.label}
                   </Link>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setAccountOpen(true);
+                  }}
+                  style={{
+                    textAlign: 'left',
+                    paddingBlock: '0.55rem',
+                    fontSize: 'var(--text-sm)',
+                    color: 'rgba(250,246,240,0.82)',
+                    letterSpacing: '0.08em',
+                  }}
+                >
+                  Account &amp; Client Concierge
+                </button>
               </div>
-              <p style={{ fontSize: 'var(--text-xs)', color: 'rgba(250,246,240,0.55)', marginTop: '0.5rem' }}>
-                Handcrafted Indian occasion wear connected with Lucknow and Chandigarh.
-              </p>
-            </motion.div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', paddingTop: '1rem', borderTop: '1px solid rgba(250,246,240,0.14)' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setSearchOpen(true);
+                }}
+                className="btn btn-outline-light"
+                style={{ minHeight: 42, fontSize: '0.64rem', paddingInline: '0.75rem' }}
+              >
+                <Search size={14} /> Search
+              </button>
+              <Link
+                to="/contact"
+                onClick={() => setMenuOpen(false)}
+                className="btn btn-ivory"
+                style={{ minHeight: 42, fontSize: '0.64rem', paddingInline: '0.75rem' }}
+              >
+                Enquire
+              </Link>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -331,150 +676,63 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
+      {/* Multi-Column International Luxury Footer */}
       <footer className="site-footer">
         <div className="container">
-          <div className="footer-grid">
-            {/* Brand column */}
+          <div className="footer-grid-multi">
             <div>
-              <Link to="/" className="brand-mark" style={{ alignItems: 'flex-start', marginBottom: '1.25rem' }}>
-                <span className="brand-mark__word" style={{ color: 'var(--ivory)' }}>
-                  RUHA
-                </span>
-                <span className="brand-mark__sub" style={{ color: 'var(--champagne-light)' }}>
-                  Boutique
-                </span>
+              <Link to="/" className="brand-mark" style={{ alignItems: 'flex-start', marginBottom: '0.9rem' }}>
+                <span className="brand-mark__word" style={{ color: 'var(--ivory)' }}>RUHA</span>
+                <span className="brand-mark__sub" style={{ color: 'var(--champagne-light)' }}>Boutique</span>
               </Link>
-              <p
-                style={{
-                  maxWidth: '34ch',
-                  fontSize: 'var(--text-sm)',
-                  lineHeight: 1.72,
-                  color: 'rgba(250,246,240,0.7)',
-                  fontWeight: 300,
-                }}
-              >
-                A revived family house dedicated to handcrafted Indian occasion wear and hand
-                embroidery traditions rooted in Lucknow and Chandigarh.
+              <p style={{ maxWidth: '30ch', fontSize: 'var(--text-xs)', lineHeight: 1.7, color: 'rgba(250,246,240,0.72)' }}>
+                Women’s fashion, jewellery, and accessories carrying forward a 25-year family
+                heritage revived after ~10 years — connected with Lucknow and Chandigarh.
               </p>
-              <p
-                style={{
-                  marginTop: '1.25rem',
-                  fontSize: '0.7rem',
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                  color: 'var(--champagne-light)',
-                }}
-              >
-                Serving UK · US · Canada · Australia · India
+              <p style={{ marginTop: '0.9rem', fontSize: '0.66rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--champagne-light)' }}>
+                India · UK · USA · Canada · Australia
               </p>
             </div>
 
-            {/* Collections */}
             <div>
-              <h2
-                style={{
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: 500,
-                  letterSpacing: '0.18em',
-                  textTransform: 'uppercase',
-                  color: 'var(--champagne-light)',
-                  marginBottom: '1rem',
-                }}
-              >
-                Collections
-              </h2>
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                <li>
-                  <Link to="/collections" className="footer-link">
-                    All Previews
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/collections?category=suits" className="footer-link">
-                    Suits
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/collections?category=lehengas" className="footer-link">
-                    Lehengas
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/collections?category=sarees" className="footer-link">
-                    Sarees
-                  </Link>
-                </li>
+              <h2 className="footer-heading">Departments</h2>
+              <ul className="footer-list">
+                <li><Link to="/everyday-edit" className="footer-link">The Everyday Edit</Link></li>
+                <li><Link to="/signature-collection" className="footer-link">The Signature Collection</Link></li>
+                <li><Link to="/jewellery" className="footer-link">Jewellery</Link></li>
+                <li><Link to="/accessories" className="footer-link">Accessories</Link></li>
+                <li><Link to="/collections" className="footer-link">All Catalogue</Link></li>
               </ul>
             </div>
 
-            {/* House */}
             <div>
-              <h2
-                style={{
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: 500,
-                  letterSpacing: '0.18em',
-                  textTransform: 'uppercase',
-                  color: 'var(--champagne-light)',
-                  marginBottom: '1rem',
-                }}
-              >
-                The House
-              </h2>
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                <li>
-                  <Link to="/our-story" className="footer-link">
-                    Our Story
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/craftsmanship" className="footer-link">
-                    Craftsmanship
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/journal" className="footer-link">
-                    Journal
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/contact" className="footer-link">
-                    Contact &amp; Enquiries
-                  </Link>
-                </li>
+              <h2 className="footer-heading">Occasions</h2>
+              <ul className="footer-list">
+                <li><Link to="/collections?occasion=everyday" className="footer-link">Everyday &amp; Office</Link></li>
+                <li><Link to="/collections?occasion=festive" className="footer-link">Festive</Link></li>
+                <li><Link to="/collections?occasion=wedding-guest" className="footer-link">Wedding Guest</Link></li>
+                <li><Link to="/collections?occasion=sangeet" className="footer-link">Sangeet &amp; Mehendi</Link></li>
+                <li><Link to="/collections?occasion=bridal" className="footer-link">Bridal &amp; Reception</Link></li>
               </ul>
             </div>
 
-            {/* Functional Newsletter (Connected to /api/newsletter) */}
             <div>
-              <h2
-                style={{
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: 500,
-                  letterSpacing: '0.18em',
-                  textTransform: 'uppercase',
-                  color: 'var(--champagne-light)',
-                  marginBottom: '1rem',
-                }}
-              >
-                Private Correspondence
-              </h2>
-              <p
-                style={{
-                  fontSize: 'var(--text-sm)',
-                  lineHeight: 1.65,
-                  color: 'rgba(250,246,240,0.7)',
-                  marginBottom: '1rem',
-                  fontWeight: 300,
-                }}
-              >
-                Leave your email to be notified when authenticated seasonal photography and journal
-                notes are released.
+              <h2 className="footer-heading">The House &amp; Care</h2>
+              <ul className="footer-list">
+                <li><Link to="/our-story" className="footer-link">Our Story</Link></li>
+                <li><Link to="/craftsmanship" className="footer-link">Craftsmanship</Link></li>
+                <li><Link to="/journal" className="footer-link">Journal</Link></li>
+                <li><Link to="/contact" className="footer-link">Contact &amp; Enquiries</Link></li>
+                <li><Link to="/shipping-and-returns" className="footer-link">Shipping &amp; Returns</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h2 className="footer-heading">Private Correspondence</h2>
+              <p style={{ fontSize: 'var(--text-xs)', lineHeight: 1.6, color: 'rgba(250,246,240,0.7)', marginBottom: '0.75rem' }}>
+                Receive notes when authentic seasonal photography and new jewellery releases arrive.
               </p>
-              <form onSubmit={handleNewsletterSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <label htmlFor="footer-newsletter-email" className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
-                  Email address for collection updates
-                </label>
+              <form onSubmit={handleNewsletterSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ display: 'flex', borderBottom: '1px solid rgba(250,246,240,0.34)' }}>
                   <input
                     id="footer-newsletter-email"
@@ -485,14 +743,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       if (nlStatus !== 'idle') setNlStatus('idle');
                     }}
                     placeholder="Your email address"
-                    autoComplete="email"
+                    aria-label="Email address for updates"
                     style={{
                       flex: 1,
                       minWidth: 0,
                       background: 'transparent',
                       border: 'none',
-                      padding: '0.7rem 0.25rem',
-                      fontSize: 'var(--text-sm)',
+                      padding: '0.6rem 0.25rem',
+                      fontSize: 'var(--text-xs)',
                       color: 'var(--ivory)',
                       outline: 'none',
                     }}
@@ -501,48 +759,45 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     type="submit"
                     disabled={nlStatus === 'submitting'}
                     whileTap={SQUASH_STRETCH_TAP}
-                    aria-label="Subscribe to RUHA BOUTIQUE updates"
+                    transition={SPRING_SNAPPY}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.5rem 0.25rem 0.5rem 0.75rem',
-                      fontSize: '0.68rem',
-                      letterSpacing: '0.16em',
+                      gap: '0.35rem',
+                      paddingInline: '0.4rem',
+                      fontSize: '0.66rem',
+                      letterSpacing: '0.14em',
                       textTransform: 'uppercase',
                       color: 'var(--champagne-light)',
-                      minHeight: 44,
+                      minHeight: 40,
                     }}
                   >
                     {nlStatus === 'submitting' ? 'Saving' : 'Join'}
-                    <ArrowRight size={14} strokeWidth={1.5} />
+                    <ArrowRight size={13} />
                   </motion.button>
                 </div>
 
                 {nlStatus === 'success' && (
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem', color: 'var(--champagne-light)', fontSize: 'var(--text-xs)', lineHeight: 1.5 }}>
-                    <ConfirmationBloom>
-                      <Check size={14} strokeWidth={2} />
-                    </ConfirmationBloom>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', color: 'var(--champagne-light)', fontSize: '0.72rem' }}>
+                    <ConfirmationBloom><Check size={13} strokeWidth={2} /></ConfirmationBloom>
                     <span>{nlMessage}</span>
                   </div>
                 )}
                 {nlStatus === 'error' && (
-                  <p role="alert" style={{ color: '#E8A4A8', fontSize: 'var(--text-xs)', lineHeight: 1.5 }}>
-                    {nlMessage}
-                  </p>
+                  <p role="alert" style={{ color: '#E8A4A8', fontSize: '0.72rem' }}>{nlMessage}</p>
                 )}
-                <div className="field-hint" style={{ fontSize: '0.68rem' }}>
-                  International enquiries: UK · US · Canada · Australia · India
-                </div>
               </form>
 
-              {(siteConfig.email || siteConfig.whatsapp) && (
-                <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: 'var(--text-xs)' }}>
+              {(headerWaUrl || siteConfig.email) && (
+                <div style={{ marginTop: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.72rem' }}>
+                  {headerWaUrl && (
+                    <a href={headerWaUrl} target="_blank" rel="noopener noreferrer" className="footer-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <MessageCircle size={13} /> WhatsApp +{waNumber}
+                    </a>
+                  )}
                   {siteConfig.email && (
-                    <a href={`mailto:${siteConfig.email}`} className="footer-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <Mail size={13} strokeWidth={1.5} />
-                      <span>{siteConfig.email}</span>
+                    <a href={`mailto:${siteConfig.email}`} className="footer-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <Mail size={13} /> {siteConfig.email}
                     </a>
                   )}
                 </div>
@@ -552,32 +807,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <hr className="hairline hairline--light" style={{ marginBlock: '2rem 1.25rem' }} />
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '1rem',
-              fontSize: 'var(--text-xs)',
-              color: 'rgba(250,246,240,0.58)',
-            }}
-          >
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', fontSize: '0.72rem', color: 'rgba(250,246,240,0.58)' }}>
             <p>© {new Date().getFullYear()} RUHA BOUTIQUE. All rights reserved.</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem' }}>
-              <Link to="/privacy-policy" className="footer-link" style={{ paddingBlock: 0 }}>
-                Privacy Policy
-              </Link>
-              <Link to="/terms" className="footer-link" style={{ paddingBlock: 0 }}>
-                Terms &amp; Conditions
-              </Link>
-              <Link to="/shipping-and-returns" className="footer-link" style={{ paddingBlock: 0 }}>
-                Shipping &amp; Returns
-              </Link>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
+              <Link to="/privacy-policy" className="footer-link" style={{ paddingBlock: 0 }}>Privacy Policy</Link>
+              <Link to="/terms" className="footer-link" style={{ paddingBlock: 0 }}>Terms &amp; Conditions</Link>
+              <Link to="/shipping-and-returns" className="footer-link" style={{ paddingBlock: 0 }}>Shipping &amp; Returns</Link>
             </div>
           </div>
         </div>
       </footer>
+
+      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <WishlistDrawer />
+      <EnquiryBagDrawer />
+      <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} />
     </div>
   );
 }
