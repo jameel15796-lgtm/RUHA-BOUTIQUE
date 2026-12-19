@@ -1,0 +1,55 @@
+name: CI — Build & Security Checks
+
+on:
+  push:
+    branches: [main, security-phase-1]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-and-db-guard:
+    name: Client Secret & Single-DB Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Block server secrets & Firestore in client source
+        run: |
+          if grep -rnE "BEGIN PRIVATE KEY|eyJ[A-Za-z0-9_-]{30,}|(SUPABASE_SERVICE_ROLE_KEY|RESEND_API_KEY)\s*[:=]|cloud_firestore" src/ mobile/lib/ mobile/pubspec.yaml index.html; then
+            echo "ERROR: Potential server secret or disallowed database detected in client source!"
+            exit 1
+          fi
+          echo "PASS: Zero server secrets or Firestore references detected in client source."
+
+  web-build:
+    name: React/Vite Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  workers-check:
+    name: Cloudflare Workers Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: workers/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test test/security.test.mjs

@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ruha-boutique-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-19",
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "placement": { "mode": "smart" },
+  "r2_buckets": [
+    { "binding": "MEDIA_PUBLIC", "bucket_name": "ruha-media-public" },
+    { "binding": "MEDIA_PRIVATE", "bucket_name": "ruha-media-private" }
+  ],
+  "ratelimits": [
+    {
+      "name": "API_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "SUBMIT_RATE_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 8, "period": 60 }
+    }
+  ],
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  }
+}
