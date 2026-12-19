@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Info, Search } from 'lucide-react';
+import { Info, Search, X } from 'lucide-react';
 import { COLLECTIONS, CollectionSlug, CREATIONS } from '../data/catalog';
 import {
   buildWhatsAppCollectionMessage,
@@ -19,6 +19,7 @@ import { WhatsAppEnquiryButton } from '../components/WhatsAppEnquiryButton';
 
 type FilterValue = 'all' | CollectionSlug;
 type SortValue = 'featured' | 'code' | 'name-asc' | 'collection';
+type ViewTypeFilter = 'all' | 'preview' | 'reference' | 'slot';
 
 const COUNTS = {
   all: CREATIONS.length,
@@ -34,6 +35,13 @@ const FILTER_TABS: Array<{ value: FilterValue; label: string }> = [
   { value: 'sarees', label: `Sarees (${COUNTS.sarees})` },
 ];
 
+const VIEW_CHIPS: Array<{ value: ViewTypeFilter; label: string }> = [
+  { value: 'all', label: 'All Entries' },
+  { value: 'preview', label: 'Preview Studies' },
+  { value: 'reference', label: 'Style References' },
+  { value: 'slot', label: 'Upcoming Slots' },
+];
+
 const INITIAL_VISIBLE = 12;
 
 export function CollectionsPage() {
@@ -45,6 +53,7 @@ export function CollectionsPage() {
       : 'all';
 
   const [sortBy, setSortBy] = useState<SortValue>('featured');
+  const [viewType, setViewType] = useState<ViewTypeFilter>('all');
   const [query, setQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
 
@@ -65,6 +74,13 @@ export function CollectionsPage() {
     }
   }
 
+  function resetAllFilters() {
+    setQuery('');
+    setViewType('all');
+    setSortBy('featured');
+    selectFilter('all');
+  }
+
   const activeCollectionMeta = useMemo(
     () => COLLECTIONS.find((c) => c.slug === activeFilter) || null,
     [activeFilter],
@@ -75,11 +91,25 @@ export function CollectionsPage() {
     const base = CREATIONS.filter((item) => {
       const matchesCat = activeFilter === 'all' || item.collection === activeFilter;
       if (!matchesCat) return false;
+
+      if (viewType !== 'all') {
+        const lowerBadge = item.badgeLabel.toLowerCase();
+        if (viewType === 'reference' && !lowerBadge.includes('reference')) return false;
+        if (viewType === 'slot' && !lowerBadge.includes('slot')) return false;
+        if (
+          viewType === 'preview' &&
+          (lowerBadge.includes('reference') || lowerBadge.includes('slot'))
+        ) {
+          return false;
+        }
+      }
+
       if (!normalizedQuery) return true;
       return (
         item.name.toLowerCase().includes(normalizedQuery) ||
         item.referenceCode.toLowerCase().includes(normalizedQuery) ||
         item.colorSummary.toLowerCase().includes(normalizedQuery) ||
+        item.shortNote.toLowerCase().includes(normalizedQuery) ||
         item.collection.toLowerCase().includes(normalizedQuery)
       );
     });
@@ -94,15 +124,16 @@ export function CollectionsPage() {
       return [...base].sort((a, b) => a.collection.localeCompare(b.collection));
     }
     return [...base].sort((a, b) => Number(b.featured) - Number(a.featured));
-  }, [activeFilter, query, sortBy]);
+  }, [activeFilter, query, sortBy, viewType]);
 
   const displayedCreations = filteredCreations.slice(0, visibleCount);
   const hasMore = visibleCount < filteredCreations.length;
   const activeLabel = activeCollectionMeta ? activeCollectionMeta.title : 'All Collections';
+  const hasActiveFilters = Boolean(query.trim() || viewType !== 'all' || activeFilter !== 'all' || sortBy !== 'featured');
 
   return (
     <PageTransition>
-      {/* Compact Header — products appear immediately near the fold */}
+      {/* Compact Header */}
       <section
         className="surface-cream"
         style={{
@@ -132,20 +163,20 @@ export function CollectionsPage() {
             <p className="prose-body" style={{ fontSize: 'var(--text-sm)' }}>
               {activeCollectionMeta
                 ? activeCollectionMeta.shortDescription
-                : '10 Suits · 10 Lehengas · 10 Sarees — select any card for details or direct WhatsApp enquiry.'}
+                : '10 Suits · 10 Lehengas · 10 Sarees — select any card for full details, zoom inspection, or direct WhatsApp enquiry.'}
             </p>
           </div>
 
           <WhatsAppEnquiryButton
             message={buildWhatsAppCollectionMessage(activeLabel, getAbsoluteCurrentUrl())}
-            label={`Ask on WhatsApp`}
+            label="Ask on WhatsApp"
             variant="whatsapp"
             subjectTitle={`${activeLabel} Collection`}
           />
         </div>
       </section>
 
-      {/* Filter, Search, Sort Controls + 2-col Mobile / 3-col Tablet / 4-col Desktop Product Grid */}
+      {/* Filter, View Chips, Search, Sort Controls + Product Grid */}
       <section className="section-compact surface-ivory" aria-label="Collection creations">
         <div className="container">
           <div
@@ -202,9 +233,9 @@ export function CollectionsPage() {
               })}
             </div>
 
-            {/* Search, Count & Sort Row */}
+            {/* Smart Search, Count & Sort Row */}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-              <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: 320 }}>
+              <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 360 }}>
                 <Search
                   size={14}
                   strokeWidth={1.5}
@@ -225,17 +256,38 @@ export function CollectionsPage() {
                     setVisibleCount(INITIAL_VISIBLE);
                   }}
                   aria-label="Search collections by name, code, or colour"
-                  placeholder="Search name or code (RB-ST-01)..."
+                  placeholder="Search name, code, or colour..."
                   style={{
                     width: '100%',
                     minHeight: 38,
-                    padding: '0.4rem 0.75rem 0.4rem 2.15rem',
+                    padding: '0.4rem 2rem 0.4rem 2.15rem',
                     border: '1px solid var(--stone)',
                     backgroundColor: 'var(--ivory-elevated)',
                     fontSize: 'var(--text-xs)',
                     color: 'var(--espresso)',
                   }}
                 />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                    style={{
+                      position: 'absolute',
+                      right: '0.35rem',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      width: 28,
+                      height: 28,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--umber)',
+                    }}
+                  >
+                    <X size={13} strokeWidth={1.6} />
+                  </button>
+                )}
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.9rem' }}>
@@ -276,26 +328,63 @@ export function CollectionsPage() {
                 </label>
               </div>
             </div>
+
+            {/* Secondary View-Type Filter Chips */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem' }}>
+              {VIEW_CHIPS.map((chip) => {
+                const active = viewType === chip.value;
+                return (
+                  <button
+                    key={chip.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setViewType(chip.value);
+                      setVisibleCount(INITIAL_VISIBLE);
+                    }}
+                    className={`filter-chip ${active ? 'filter-chip--active' : ''}`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  style={{
+                    marginLeft: '0.25rem',
+                    fontSize: '0.64rem',
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: 'var(--wine)',
+                    textDecoration: 'underline',
+                    textUnderlineOffset: '3px',
+                    minHeight: 32,
+                    paddingInline: '0.35rem',
+                  }}
+                >
+                  Reset All
+                </button>
+              )}
+            </div>
           </div>
 
           {displayedCreations.length === 0 ? (
             <div style={{ paddingBlock: '3rem', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.9rem', alignItems: 'center' }}>
               <p className="heading-md">No matching previews found</p>
-              <CraftButton
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setQuery('');
-                  selectFilter('all');
-                }}
-              >
+              <p className="prose-body" style={{ fontSize: 'var(--text-sm)' }}>
+                Try clearing your search or switching to All Collections.
+              </p>
+              <CraftButton type="button" variant="outline" onClick={resetAllFilters}>
                 Reset Filters
               </CraftButton>
             </div>
           ) : (
             <AnimatePresence mode="wait">
               <motion.div
-                key={`${activeFilter}-${sortBy}-${query}`}
+                key={`${activeFilter}-${viewType}-${sortBy}-${query}`}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}

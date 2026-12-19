@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { EASE_SILK, SPRING_SNAPPY, SQUASH_STRETCH_TAP } from '../motion/principles';
 
 export interface ProductGalleryImage {
@@ -14,6 +14,8 @@ interface ProductImageGalleryProps {
   images: ProductGalleryImage[];
   productName: string;
   badgeLabel?: string;
+  controlledIndex?: number;
+  onIndexChange?: (idx: number) => void;
 }
 
 const SWIPE_THRESHOLD_PX = 42;
@@ -37,6 +39,8 @@ export function ProductImageGallery({
   images,
   productName,
   badgeLabel,
+  controlledIndex,
+  onIndexChange,
 }: ProductImageGalleryProps) {
   const safeImages = images.length > 0 ? images : [];
   const total = safeImages.length;
@@ -45,17 +49,27 @@ export function ProductImageGallery({
   const [[activeIdx, direction], setSlideState] = useState<[number, number]>([0, 0]);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [landscapeMap, setLandscapeMap] = useState<Record<string, boolean>>({});
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
 
-  // Touch gesture tracking (allows native vertical page scroll via `touch-action: pan-y`)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartXRef = useRef<number | null>(null);
   const galleryRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset cleanly when switching to a different product
   useEffect(() => {
     setSlideState([0, 0]);
     setHasInteracted(false);
+    setLightboxOpen(false);
+    setLightboxZoomed(false);
   }, [productName]);
+
+  // Allow parent (e.g., Embroidery Close-Up panel) to jump cleanly to a specific slide
+  useEffect(() => {
+    if (controlledIndex === undefined || controlledIndex === activeIdx) return;
+    if (controlledIndex < 0 || controlledIndex >= total) return;
+    setSlideState(([prev]) => [controlledIndex, controlledIndex >= prev ? 1 : -1]);
+    setHasInteracted(true);
+  }, [controlledIndex, activeIdx, total]);
 
   const goToIndex = useCallback(
     (nextIndex: number, dir?: number) => {
@@ -67,31 +81,45 @@ export function ProductImageGallery({
         return [wrapped, computedDir];
       });
       setHasInteracted(true);
+      setLightboxZoomed(false);
+      onIndexChange?.(wrapped);
     },
-    [total],
+    [total, onIndexChange],
   );
 
   const goNext = useCallback(() => goToIndex(activeIdx + 1, 1), [activeIdx, goToIndex]);
   const goPrev = useCallback(() => goToIndex(activeIdx - 1, -1), [activeIdx, goToIndex]);
 
-  // Keyboard ArrowLeft / ArrowRight navigation (ignored while typing in form inputs)
+  // Keyboard navigation (ArrowLeft / ArrowRight / Escape for lightbox)
   useEffect(() => {
-    if (!hasMultiple) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
         return;
       }
-      if (e.key === 'ArrowRight') {
+      if (e.key === 'Escape' && lightboxOpen) {
+        setLightboxOpen(false);
+        setLightboxZoomed(false);
+      } else if (hasMultiple && e.key === 'ArrowRight') {
         goNext();
-      } else if (e.key === 'ArrowLeft') {
+      } else if (hasMultiple && e.key === 'ArrowLeft') {
         goPrev();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hasMultiple, goNext, goPrev]);
+  }, [hasMultiple, goNext, goPrev, lightboxOpen]);
+
+  // Lock body scroll while lightbox is open
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [lightboxOpen]);
 
   function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     if (!hasMultiple || e.touches.length !== 1) return;
@@ -106,7 +134,6 @@ export function ProductImageGallery({
     const dy = t.clientY - touchStartRef.current.y;
     touchStartRef.current = null;
 
-    // Only switch slides on a clear horizontal gesture so normal vertical scrolling never interferes
     if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy) * 1.25) {
       if (dx < 0) goNext();
       else goPrev();
@@ -184,7 +211,7 @@ export function ProductImageGallery({
           </AnimatePresence>
         </div>
 
-        {/* Preload next slide subtly for instant transition */}
+        {/* Preload next slide subtly */}
         {nextPreloadSrc && nextPreloadSrc !== activeImage.src && (
           <img
             src={nextPreloadSrc}
@@ -206,14 +233,30 @@ export function ProductImageGallery({
           </span>
         )}
 
-        {/* Top-right image counter */}
-        <span
-          className="gallery-counter"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {activeIdx + 1} / {total}
-        </span>
+        {/* Top-right image counter & Full-Screen Zoom trigger */}
+        <div style={{ position: 'absolute', top: '0.85rem', right: '0.85rem', zIndex: 3, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span
+            className="gallery-counter"
+            style={{ position: 'static' }}
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {activeIdx + 1} / {total}
+          </span>
+          <motion.button
+            type="button"
+            className="gallery-expand-btn"
+            onClick={() => {
+              setLightboxOpen(true);
+              setLightboxZoomed(false);
+            }}
+            aria-label="Inspect full-screen image detail"
+            whileTap={SQUASH_STRETCH_TAP}
+            transition={SPRING_SNAPPY}
+          >
+            <Maximize2 size={13} strokeWidth={1.6} />
+          </motion.button>
+        </div>
 
         {/* Previous / Next Minimal Arrow Controls */}
         {hasMultiple && (
@@ -242,7 +285,7 @@ export function ProductImageGallery({
           </>
         )}
 
-        {/* Minimal Dot Indicators + Subtle Swipe Cue */}
+        {/* Minimal Dot Indicators */}
         {hasMultiple && (
           <div className="gallery-dots" role="tablist" aria-label="Select product image">
             {safeImages.map((img, idx) => {
@@ -269,7 +312,7 @@ export function ProductImageGallery({
           {activeImage.caption}
         </p>
         {hasMultiple && !hasInteracted && (
-          <span className="gallery-swipe-hint">Swipe or use arrows</span>
+          <span className="gallery-swipe-hint">Swipe or tap expand</span>
         )}
       </div>
 
@@ -301,6 +344,92 @@ export function ProductImageGallery({
           })}
         </div>
       )}
+
+      {/* Full-Screen Embroidery Detail Lightbox */}
+      <AnimatePresence>
+        {lightboxOpen && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${productName} full-screen detail view`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={() => {
+              setLightboxOpen(false);
+              setLightboxZoomed(false);
+            }}
+            className="lightbox-backdrop"
+          >
+            <div className="lightbox-topbar" onClick={(e) => e.stopPropagation()}>
+              <span className="caption-meta" style={{ color: 'rgba(250,246,240,0.86)' }}>
+                {activeIdx + 1} / {total} — {activeImage.caption}
+              </span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setLightboxZoomed((z) => !z)}
+                  aria-label={lightboxZoomed ? 'Zoom out' : 'Zoom in for embroidery detail'}
+                  className="lightbox-icon-btn"
+                >
+                  {lightboxZoomed ? <ZoomOut size={18} strokeWidth={1.5} /> : <ZoomIn size={18} strokeWidth={1.5} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxOpen(false);
+                    setLightboxZoomed(false);
+                  }}
+                  aria-label="Close full-screen view"
+                  className="lightbox-icon-btn"
+                >
+                  <X size={20} strokeWidth={1.5} />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="lightbox-stage"
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
+              <motion.img
+                key={`lb-${activeImage.src}-${activeIdx}`}
+                src={activeImage.src}
+                alt={activeImage.alt}
+                onClick={() => setLightboxZoomed((z) => !z)}
+                animate={{ scale: lightboxZoomed ? 1.8 : 1 }}
+                transition={{ duration: 0.35, ease: EASE_SILK }}
+                className="lightbox-img"
+                style={{ cursor: lightboxZoomed ? 'zoom-out' : 'zoom-in' }}
+              />
+
+              {hasMultiple && (
+                <>
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Previous image"
+                    className="lightbox-nav lightbox-nav--prev"
+                  >
+                    <ChevronLeft size={22} strokeWidth={1.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Next image"
+                    className="lightbox-nav lightbox-nav--next"
+                  >
+                    <ChevronRight size={22} strokeWidth={1.5} />
+                  </button>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
