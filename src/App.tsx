@@ -6,6 +6,8 @@ import { EnquiryBagProvider } from './context/EnquiryBagContext';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { CollectionsPage } from './pages/CollectionsPage';
+import { DressDepartmentPage } from './pages/DressDepartmentPage';
+import { JewelleryDepartmentPage } from './pages/JewelleryDepartmentPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { OurStoryPage } from './pages/OurStoryPage';
 import { CraftsmanshipPage } from './pages/CraftsmanshipPage';
@@ -23,6 +25,10 @@ function AnimatedRoutes() {
         <Route path="/collections" element={<CollectionsPage />} />
         <Route path="/everyday-edit" element={<CollectionsPage presetDepartment="clothing" presetDivision="everyday" />} />
         <Route path="/signature-collection" element={<CollectionsPage presetDepartment="clothing" presetDivision="signature" />} />
+        <Route path="/printed-dresses" element={<DressDepartmentPage department="regular" />} />
+        <Route path="/premium-dresses" element={<DressDepartmentPage department="premium" />} />
+        <Route path="/regular-jewellery" element={<JewelleryDepartmentPage department="regular" />} />
+        <Route path="/premium-jewellery" element={<JewelleryDepartmentPage department="premium" />} />
         <Route path="/jewellery" element={<CollectionsPage presetDepartment="jewellery" />} />
         <Route path="/accessories" element={<CollectionsPage presetDepartment="accessories" />} />
         <Route path="/occasions" element={<CollectionsPage presetOccasionsView />} />

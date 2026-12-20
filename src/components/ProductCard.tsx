@@ -13,6 +13,7 @@ import { WhatsAppEnquiryButton } from './WhatsAppEnquiryButton';
 
 function getShortBadge(label: string): string {
   const lower = label.toLowerCase();
+  if (lower.includes('sample') || lower.includes('demo')) return 'Sample Demo';
   if (lower.includes('awaiting')) return 'Archive';
   if (lower.includes('reference')) return 'Reference';
   if (lower.includes('slot')) return 'Slot';

@@ -1,8 +1,25 @@
+import { DRESS_DEMO_ITEMS } from './dressDemoCatalog';
+import {
+  JEWELLERY_DEMO_ITEMS,
+  PREMIUM_JEWELLERY_SUBCATEGORIES,
+  REGULAR_JEWELLERY_SUBCATEGORIES,
+} from './jewelleryDemoCatalog';
+
+export { PREMIUM_JEWELLERY_SUBCATEGORIES, REGULAR_JEWELLERY_SUBCATEGORIES };
+
 export type ProductDepartment = 'clothing' | 'jewellery' | 'accessories';
 export type ClothingDivision = 'everyday' | 'signature';
 export type CollectionSlug = 'suits' | 'lehengas' | 'sarees';
 export type GarmentSize = 'Small' | 'Medium' | 'Large';
 export type PriceTier = 'accessible' | 'elevated' | 'statement';
+export type DressLengthSlug = 'short' | 'knee-length' | 'midi' | 'long';
+
+export const DRESS_LENGTH_OPTIONS: Array<{ slug: DressLengthSlug; label: string; shortNote: string }> = [
+  { slug: 'short', label: 'Short Dresses', shortNote: 'Above-the-knee flared prints for relaxed daytime ease.' },
+  { slug: 'knee-length', label: 'Knee-Length Dresses', shortNote: 'Balanced knee-grazing hems suited to casual and office wear.' },
+  { slug: 'midi', label: 'Midi Dresses', shortNote: 'Mid-calf silhouettes with defined waistlines and easy movement.' },
+  { slug: 'long', label: 'Long Dresses', shortNote: 'Ankle-length flared printed dresses with tie waist belts.' },
+];
 
 export type OccasionSlug =
   | 'everyday'
@@ -66,6 +83,7 @@ export interface CreationItem {
   priceStatus: string;
   badgeLabel: string;
   sizes: GarmentSize[];
+  dressLength?: DressLengthSlug;
   // Jewellery / Accessories optional honest metadata
   materialStatus?: string;
   finishStatus?: string;
@@ -176,7 +194,7 @@ export const EVERYDAY_SUBCATEGORIES: SubcategoryMeta[] = [
     department: 'clothing',
     division: 'everyday',
     shortDescription: 'Breathable warm-weather weaves for everyday ease.',
-    image: '/images/social-detail-01.jpg',
+    image: '/images/cat-cotton-outfits.jpg',
   },
   {
     slug: 'casual-sarees',
@@ -193,6 +211,30 @@ export const EVERYDAY_SUBCATEGORIES: SubcategoryMeta[] = [
     division: 'everyday',
     shortDescription: 'Lightly embroidered styles for intimate celebrations.',
     image: '/images/product-suit-02.jpg',
+  },
+  {
+    slug: 'anarkali',
+    label: 'Anarkali',
+    department: 'clothing',
+    division: 'everyday',
+    shortDescription: 'Lightweight flared everyday Anarkali silhouettes.',
+    image: '/images/cat-regular-anarkali.jpg',
+  },
+  {
+    slug: 'dupattas',
+    label: 'Dupattas',
+    department: 'clothing',
+    division: 'everyday',
+    shortDescription: 'Everyday patterned and bordered drapes for effortless pairing.',
+    image: '/images/cat-regular-dupattas.jpg',
+  },
+  {
+    slug: 'printed-dresses',
+    label: 'Printed Dresses',
+    department: 'clothing',
+    division: 'everyday',
+    shortDescription: 'Flared printed silhouettes across Short, Knee-Length, Midi, and Long lengths.',
+    image: '/images/cat-printed-maxi-dress.jpg',
   },
 ];
 
@@ -228,6 +270,38 @@ export const SIGNATURE_SUBCATEGORIES: SubcategoryMeta[] = [
     division: 'signature',
     shortDescription: 'Elaborate artisanal craftsmanship for milestone ceremonies.',
     image: '/images/collection-lehengas.jpg',
+  },
+  {
+    slug: 'premium-anarkali',
+    label: 'Premium Anarkali',
+    department: 'clothing',
+    division: 'signature',
+    shortDescription: 'Intricately embroidered floor-length Anarkali ensembles.',
+    image: '/images/cat-premium-anarkali.jpg',
+  },
+  {
+    slug: 'designer-dupattas',
+    label: 'Designer Dupattas',
+    department: 'clothing',
+    division: 'signature',
+    shortDescription: 'Scalloped heirloom drapes with delicate zari and floral needlework.',
+    image: '/images/cat-designer-dupattas.jpg',
+  },
+  {
+    slug: 'festive-occasion-wear',
+    label: 'Festive & Occasion Wear',
+    department: 'clothing',
+    division: 'signature',
+    shortDescription: 'Exclusive embroidered ensembles curated for celebrations.',
+    image: '/images/cat-festive-occasion.jpg',
+  },
+  {
+    slug: 'premium-dresses',
+    label: 'Premium Dresses',
+    department: 'clothing',
+    division: 'signature',
+    shortDescription: 'Hand-embroidered, embellished, and cocktail occasion dresses across four lengths.',
+    image: '/images/dress-premium-short.jpg',
   },
 ];
 
@@ -1277,4 +1351,115 @@ export const CREATIONS: CreationItem[] = [
     components: ['Accessory Set'],
     image: SOCIAL_FLATLAY_IMAGE,
   }),
+
+  // Dedicated Category Preview Entries (Premium & Regular — zero invented pricing/claims)
+  makeClothingItem({
+    id: 'premium-anarkali-01',
+    slug: 'champagne-gold-embroidered-anarkali-preview',
+    name: 'Champagne Gold Embroidered Anarkali',
+    referenceCode: 'RB-PA-01',
+    division: 'signature',
+    collection: 'suits',
+    subcategory: 'premium-anarkali',
+    occasions: ['festive', 'reception', 'sangeet', 'wedding-guest'],
+    priceTier: 'statement',
+    featured: true,
+    newEdition: true,
+    badgeLabel: 'Preview Study',
+    colorSummary: 'Champagne ivory with antique gold needlework direction',
+    shortNote: 'Floor-length flared Anarkali silhouette with intricate yoke and hem detail.',
+    description: 'Preview study representing our exclusive Premium Anarkali direction for milestone celebrations and evening occasions.',
+    craftsmanshipNote: 'Design direction highlighting heirloom-inspired embroidery; exact fabric and handwork confirmed on enquiry.',
+    images: [
+      { src: '/images/cat-premium-anarkali.jpg', alt: 'Indian woman in a champagne ivory and antique gold embroidered floor-length Anarkali gown', caption: 'Editorial preview — Premium Anarkali direction' },
+    ],
+  }),
+  makeClothingItem({
+    id: 'designer-dupatta-01',
+    slug: 'scalloped-champagne-designer-dupatta-preview',
+    name: 'Ivory Scalloped Designer Dupatta',
+    referenceCode: 'RB-DD-01',
+    division: 'signature',
+    collection: 'suits',
+    subcategory: 'designer-dupattas',
+    occasions: ['festive', 'wedding-guest', 'reception'],
+    priceTier: 'elevated',
+    featured: true,
+    newEdition: false,
+    badgeLabel: 'Preview Study',
+    colorSummary: 'Sheer warm ivory with muted champagne floral border',
+    shortNote: 'Delicate sheer occasion dupatta framed by scalloped floral needlework.',
+    description: 'Editorial preview representing standalone designer dupattas crafted to elevate festive suits and occasion wardrobes.',
+    craftsmanshipNote: 'Final border embroidery method, dimensions, and base fabric confirmed upon enquiry.',
+    images: [
+      { src: '/images/cat-designer-dupattas.jpg', alt: 'Close-up editorial portrait draping a sheer ivory and muted gold scalloped floral dupatta', caption: 'Editorial preview — Designer Dupatta direction' },
+    ],
+  }),
+  makeClothingItem({
+    id: 'festive-occasion-01',
+    slug: 'burgundy-antique-gold-festive-ensemble-preview',
+    name: 'Burgundy Antique-Border Festive Set',
+    referenceCode: 'RB-FO-01',
+    division: 'signature',
+    collection: 'suits',
+    subcategory: 'festive-occasion-wear',
+    occasions: ['festive', 'sangeet', 'wedding-guest', 'special-celebrations'],
+    priceTier: 'elevated',
+    featured: true,
+    newEdition: true,
+    badgeLabel: 'Preview Study',
+    colorSummary: 'Muted burgundy wine with antique champagne gold border',
+    shortNote: 'Regal festive occasion silhouette balanced with restrained border detailing.',
+    description: 'Editorial preview representing our exclusive Festive & Occasion Wear edit for celebrations and family gatherings.',
+    craftsmanshipNote: 'Exact textile weave, border work, and availability confirmed on enquiry.',
+    images: [
+      { src: '/images/cat-festive-occasion.jpg', alt: 'Indian woman wearing a muted burgundy wine festive silk ensemble with antique gold embroidery', caption: 'Editorial preview — Festive & Occasion Wear direction' },
+    ],
+  }),
+  makeClothingItem({
+    id: 'regular-anarkali-01',
+    slug: 'ivory-everyday-cotton-anarkali-preview',
+    name: 'Soft Beige Everyday Anarkali Kurta',
+    referenceCode: 'RB-RA-01',
+    division: 'everyday',
+    collection: 'suits',
+    subcategory: 'anarkali',
+    occasions: ['everyday', 'office-casual', 'festive'],
+    priceTier: 'accessible',
+    featured: true,
+    newEdition: false,
+    badgeLabel: 'Preview Study',
+    colorSummary: 'Warm beige-ivory with tonal subtle trim',
+    shortNote: 'Lightweight flared everyday Anarkali shaped for breathable daily grace.',
+    description: 'Editorial preview representing our wearable Regular Anarkali category for comfortable daytime and festive dressing.',
+    craftsmanshipNote: 'Fabric composition, sizing measurements, and availability confirmed on enquiry.',
+    images: [
+      { src: '/images/cat-regular-anarkali.jpg', alt: 'Indian woman wearing a lightweight warm beige-ivory cotton Anarkali kurta', caption: 'Editorial preview — Everyday Anarkali direction' },
+    ],
+  }),
+  makeClothingItem({
+    id: 'regular-dupatta-01',
+    slug: 'taupe-bordered-everyday-dupatta-preview',
+    name: 'Taupe-Bordered Lightweight Dupatta',
+    referenceCode: 'RB-RD-01',
+    division: 'everyday',
+    collection: 'suits',
+    subcategory: 'dupattas',
+    occasions: ['everyday', 'office-casual', 'festive'],
+    priceTier: 'accessible',
+    featured: true,
+    newEdition: false,
+    badgeLabel: 'Preview Study',
+    colorSummary: 'Soft cream with muted taupe and champagne borders',
+    shortNote: 'Airy everyday bordered dupatta designed for versatile daily styling.',
+    description: 'Editorial preview representing our Regular Dupattas category for effortless pairing with kurta sets and everyday suits.',
+    craftsmanshipNote: 'Exact length, width, and material confirmed upon enquiry.',
+    images: [
+      { src: '/images/cat-regular-dupattas.jpg', alt: 'Editorial portrait wearing a lightweight bordered dupatta over a cream kurta', caption: 'Editorial preview — Regular Dupatta direction' },
+    ],
+  }),
+  // 80 Distinct Sample Demo Dress Records (40 Regular Printed + 40 Premium Designer)
+  ...DRESS_DEMO_ITEMS,
+  // 160 Distinct Sample Demo Jewellery Records (80 Premium + 80 Regular)
+  ...JEWELLERY_DEMO_ITEMS,
 ];

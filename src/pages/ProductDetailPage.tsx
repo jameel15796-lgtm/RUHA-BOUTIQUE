@@ -2,17 +2,18 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
   Heart,
   Info,
   Ruler,
+  ShoppingBag,
   Sparkles,
 } from 'lucide-react';
 import { CREATIONS, GarmentSize, PRICE_TIER_LABELS } from '../data/catalog';
 import { useWishlist } from '../context/WishlistContext';
+import { useEnquiryBag } from '../context/EnquiryBagContext';
 import {
   buildWhatsAppProductMessage,
   getAbsoluteProductUrl,
@@ -29,6 +30,7 @@ export function ProductDetailPage() {
   const { slug } = useParams();
   const creation = CREATIONS.find((item) => item.slug === slug);
   const { isSaved, toggleSaved } = useWishlist();
+  const { isInBag, addBagItem, setDrawerOpen: setBagOpen } = useEnquiryBag();
 
   const [selectedSize, setSelectedSize] = useState<GarmentSize>('Medium');
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
@@ -143,22 +145,12 @@ export function ProductDetailPage() {
 
   return (
     <PageTransition>
-      {/* Breadcrumb & Back */}
+      {/* Breadcrumb (single global Back button renders right above via Layout) */}
       <div className="surface-cream" style={{ borderBottom: '1px solid var(--cream-deep)' }}>
-        <div className="container" style={{ paddingBlock: '0.85rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-          <Link
-            to={
-              creation.department === 'jewellery'
-                ? '/jewellery'
-                : creation.department === 'accessories'
-                  ? '/accessories'
-                  : `/collections?department=clothing&category=${creation.collection}`
-            }
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: 'var(--text-xs)', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--espresso)', minHeight: 36 }}
-          >
-            <ArrowLeft size={14} strokeWidth={1.5} />
-            <span>Back to {collectionTitle}</span>
-          </Link>
+        <div className="container" style={{ paddingBlock: '0.65rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+          <span className="caption-meta" style={{ fontSize: '0.66rem', color: 'var(--umber)' }}>
+            {collectionTitle}
+          </span>
 
           <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-xs)', color: 'var(--umber)' }}>
             <Link to="/">Home</Link>
@@ -189,11 +181,15 @@ export function ProductDetailPage() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
                     <span className="eyebrow eyebrow--dark">
-                      {creation.division === 'everyday'
-                        ? 'The Everyday Edit'
-                        : creation.division === 'signature'
-                          ? 'The Signature Collection'
-                          : creation.department}
+                      {creation.department === 'jewellery' && creation.division === 'signature'
+                        ? 'Premium Jewellery'
+                        : creation.department === 'jewellery' && creation.division === 'everyday'
+                          ? 'Regular Jewellery'
+                          : creation.division === 'everyday'
+                            ? 'The Everyday Edit'
+                            : creation.division === 'signature'
+                              ? 'The Signature Collection'
+                              : creation.department}
                     </span>
                     <span className="caption-meta" style={{ fontSize: '0.7rem' }}>
                       {creation.referenceCode}
@@ -333,6 +329,24 @@ export function ProductDetailPage() {
 
               {/* Primary CTAs */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addBagItem(creation.id, isClothing ? selectedSize : undefined);
+                    setBagOpen(true);
+                  }}
+                  className="btn btn-primary"
+                  style={{ width: '100%' }}
+                >
+                  <ShoppingBag size={15} strokeWidth={1.6} />
+                  <span>
+                    {isInBag(creation.id)
+                      ? 'In Enquiry Bag — View Bag'
+                      : isClothing
+                        ? `Add to Enquiry Bag (${selectedSize})`
+                        : 'Add to Enquiry Bag'}
+                  </span>
+                </button>
                 <WhatsAppEnquiryButton
                   message={whatsappMessage}
                   label={isClothing ? `Enquire on WhatsApp (${selectedSize})` : 'Enquire on WhatsApp'}

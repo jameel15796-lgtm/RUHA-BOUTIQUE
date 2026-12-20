@@ -6,13 +6,17 @@ import {
   ACCESSORIES_SUBCATEGORIES,
   ClothingDivision,
   CREATIONS,
+  DRESS_LENGTH_OPTIONS,
+  DressLengthSlug,
   EVERYDAY_SUBCATEGORIES,
   JEWELLERY_SUBCATEGORIES,
   OCCASIONS,
   OccasionSlug,
+  PREMIUM_JEWELLERY_SUBCATEGORIES,
   PRICE_TIER_LABELS,
   PriceTier,
   ProductDepartment,
+  REGULAR_JEWELLERY_SUBCATEGORIES,
   SIGNATURE_SUBCATEGORIES,
 } from '../data/catalog';
 import {
@@ -52,11 +56,20 @@ export function CollectionsPage({
   const divisionParam = (searchParams.get('division') || presetDivision || 'all') as 'all' | ClothingDivision;
   const categoryParam = searchParams.get('category') || 'all';
   const subParam = searchParams.get('sub') || 'all';
+  const lengthParam = (searchParams.get('length') || 'all') as 'all' | DressLengthSlug;
   const occasionParam = (searchParams.get('occasion') || 'all') as 'all' | OccasionSlug;
   const tierParam = (searchParams.get('tier') || 'all') as 'all' | PriceTier;
   const viewParam = searchParams.get('view') || 'all';
   const queryParam = searchParams.get('q') || '';
   const sortParam = (searchParams.get('sort') || 'featured') as SortValue;
+  const isDressView = subParam === 'printed-dresses' || subParam === 'premium-dresses';
+  const isPrintedDressesView = isDressView;
+  const isDivisionJewelleryView =
+    deptParam === 'jewellery' && (divisionParam === 'signature' || divisionParam === 'everyday');
+  const jewelleryTabSubcategories =
+    divisionParam === 'signature'
+      ? PREMIUM_JEWELLERY_SUBCATEGORIES
+      : REGULAR_JEWELLERY_SUBCATEGORIES;
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -73,16 +86,36 @@ export function CollectionsPage({
 
   const activeTitle = useMemo(() => {
     if (presetOccasionsView && occasionParam === 'all') return 'Shop by Occasion';
+    if (isPrintedDressesView && lengthParam !== 'all') {
+      const matchedLength = DRESS_LENGTH_OPTIONS.find((opt) => opt.slug === lengthParam);
+      if (matchedLength) return matchedLength.label;
+    }
+    if (subParam !== 'all') {
+      const allSubs = [
+        ...EVERYDAY_SUBCATEGORIES,
+        ...SIGNATURE_SUBCATEGORIES,
+        ...PREMIUM_JEWELLERY_SUBCATEGORIES,
+        ...REGULAR_JEWELLERY_SUBCATEGORIES,
+        ...JEWELLERY_SUBCATEGORIES,
+        ...ACCESSORIES_SUBCATEGORIES,
+      ];
+      const matched = allSubs.find(
+        (s) => s.slug === subParam && (divisionParam === 'all' || !s.division || s.division === divisionParam),
+      );
+      if (matched) return matched.label;
+    }
     if (occasionParam !== 'all') {
       return OCCASIONS.find((o) => o.slug === occasionParam)?.label || 'Occasion Edit';
     }
+    if (deptParam === 'jewellery' && divisionParam === 'signature') return 'Premium Jewellery';
+    if (deptParam === 'jewellery' && divisionParam === 'everyday') return 'Jewellery';
     if (divisionParam === 'everyday') return 'The Everyday Edit';
     if (divisionParam === 'signature') return 'The Signature Collection';
     if (deptParam === 'jewellery') return 'Jewellery';
     if (deptParam === 'accessories') return 'Fashion Accessories';
     if (categoryParam !== 'all') return categoryParam.charAt(0).toUpperCase() + categoryParam.slice(1);
     return 'All Collections';
-  }, [presetOccasionsView, occasionParam, divisionParam, deptParam, categoryParam]);
+  }, [presetOccasionsView, isPrintedDressesView, lengthParam, subParam, occasionParam, divisionParam, deptParam, categoryParam]);
 
   useEffect(() => {
     document.title = `${activeTitle} — RUHA BOUTIQUE`;
@@ -103,13 +136,27 @@ export function CollectionsPage({
   }, [mobileFilterOpen]);
 
   const subcategoryOptions = useMemo(() => {
-    if (deptParam === 'jewellery') return JEWELLERY_SUBCATEGORIES;
+    if (deptParam === 'jewellery' && divisionParam === 'signature') {
+      return PREMIUM_JEWELLERY_SUBCATEGORIES;
+    }
+    if (deptParam === 'jewellery' && divisionParam === 'everyday') {
+      return REGULAR_JEWELLERY_SUBCATEGORIES;
+    }
+    if (deptParam === 'jewellery') {
+      return [
+        ...PREMIUM_JEWELLERY_SUBCATEGORIES,
+        ...REGULAR_JEWELLERY_SUBCATEGORIES,
+        ...JEWELLERY_SUBCATEGORIES,
+      ];
+    }
     if (deptParam === 'accessories') return ACCESSORIES_SUBCATEGORIES;
     if (divisionParam === 'everyday') return EVERYDAY_SUBCATEGORIES;
     if (divisionParam === 'signature') return SIGNATURE_SUBCATEGORIES;
     return [
       ...EVERYDAY_SUBCATEGORIES,
       ...SIGNATURE_SUBCATEGORIES,
+      ...PREMIUM_JEWELLERY_SUBCATEGORIES,
+      ...REGULAR_JEWELLERY_SUBCATEGORIES,
       ...JEWELLERY_SUBCATEGORIES,
       ...ACCESSORIES_SUBCATEGORIES,
     ];
@@ -122,6 +169,12 @@ export function CollectionsPage({
       if (divisionParam !== 'all' && item.division !== divisionParam) return false;
       if (categoryParam !== 'all' && item.collection !== categoryParam) return false;
       if (subParam !== 'all' && item.subcategory !== subParam) return false;
+      // Strict department isolation for dress & jewellery collections (never mix Premium & Regular)
+      if (subParam === 'printed-dresses' && item.division !== 'everyday') return false;
+      if (subParam === 'premium-dresses' && item.division !== 'signature') return false;
+      if (PREMIUM_JEWELLERY_SUBCATEGORIES.some((s) => s.slug === subParam) && item.division !== 'signature') return false;
+      if (REGULAR_JEWELLERY_SUBCATEGORIES.some((s) => s.slug === subParam) && item.division !== 'everyday') return false;
+      if (isPrintedDressesView && lengthParam !== 'all' && item.dressLength !== lengthParam) return false;
       if (occasionParam !== 'all' && !item.occasions.includes(occasionParam)) return false;
       if (tierParam !== 'all' && item.priceTier !== tierParam) return false;
       if (viewParam === 'preview' && !item.badgeLabel.toLowerCase().includes('preview')) return false;
@@ -144,7 +197,7 @@ export function CollectionsPage({
     if (sortParam === 'code') return [...list].sort((a, b) => a.referenceCode.localeCompare(b.referenceCode));
     if (sortParam === 'newest') return [...list].sort((a, b) => Number(b.newEdition) - Number(a.newEdition));
     return [...list].sort((a, b) => Number(b.featured) - Number(a.featured));
-  }, [deptParam, divisionParam, categoryParam, subParam, occasionParam, tierParam, viewParam, queryParam, sortParam]);
+  }, [deptParam, divisionParam, categoryParam, subParam, isPrintedDressesView, lengthParam, occasionParam, tierParam, viewParam, queryParam, sortParam]);
 
   const displayed = filteredItems.slice(0, visibleCount);
   const hasMore = visibleCount < filteredItems.length;
@@ -153,6 +206,7 @@ export function CollectionsPage({
     (divisionParam !== 'all' && !presetDivision ? 1 : 0) +
     (categoryParam !== 'all' ? 1 : 0) +
     (subParam !== 'all' ? 1 : 0) +
+    (isPrintedDressesView && lengthParam !== 'all' ? 1 : 0) +
     (occasionParam !== 'all' ? 1 : 0) +
     (tierParam !== 'all' ? 1 : 0) +
     (viewParam !== 'all' ? 1 : 0) +
@@ -196,16 +250,28 @@ export function CollectionsPage({
         <div className="filter-list" style={{ maxHeight: 220, overflowY: 'auto' }}>
           <button
             type="button"
-            onClick={() => updateParam('sub', 'all')}
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete('sub');
+              next.delete('length');
+              setSearchParams(next);
+              setVisibleCount(INITIAL_VISIBLE);
+            }}
             className={`filter-option ${subParam === 'all' ? 'filter-option--active' : ''}`}
           >
             All Styles
           </button>
           {subcategoryOptions.map((sub) => (
             <button
-              key={sub.slug}
+              key={`${sub.department}-${sub.division || 'shared'}-${sub.slug}`}
               type="button"
-              onClick={() => updateParam('sub', sub.slug)}
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.set('sub', sub.slug);
+                if (sub.slug !== 'printed-dresses' && sub.slug !== 'premium-dresses') next.delete('length');
+                setSearchParams(next);
+                setVisibleCount(INITIAL_VISIBLE);
+              }}
               className={`filter-option ${subParam === sub.slug ? 'filter-option--active' : ''}`}
             >
               {sub.label}
@@ -213,6 +279,32 @@ export function CollectionsPage({
           ))}
         </div>
       </div>
+
+      {/* Dress Length Subcategory (shown inside Printed Dresses) */}
+      {isPrintedDressesView && (
+        <div className="filter-group">
+          <p className="filter-group__title">Dress Length</p>
+          <div className="filter-list">
+            <button
+              type="button"
+              onClick={() => updateParam('length', 'all')}
+              className={`filter-option ${lengthParam === 'all' ? 'filter-option--active' : ''}`}
+            >
+              All Lengths
+            </button>
+            {DRESS_LENGTH_OPTIONS.map((opt) => (
+              <button
+                key={opt.slug}
+                type="button"
+                onClick={() => updateParam('length', opt.slug)}
+                className={`filter-option ${lengthParam === opt.slug ? 'filter-option--active' : ''}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 3. Occasion */}
       <div className="filter-group">
@@ -262,20 +354,36 @@ export function CollectionsPage({
         </div>
       </div>
 
-      {/* 4. Clothing Edit (moved to the bottom of the sidebar) */}
-      {(deptParam === 'all' || deptParam === 'clothing') && (
+      {/* 4. Clothing Edit / Jewellery Department (at the bottom of the sidebar) */}
+      {(deptParam === 'all' || deptParam === 'clothing' || deptParam === 'jewellery') && (
         <div className="filter-group">
-          <p className="filter-group__title">Clothing Edit</p>
+          <p className="filter-group__title">
+            {deptParam === 'jewellery' ? 'Jewellery Range' : 'Clothing Edit'}
+          </p>
           <div className="filter-list">
-            {([
-              ['all', 'All Edits'],
-              ['everyday', 'The Everyday Edit'],
-              ['signature', 'The Signature Collection'],
-            ] as const).map(([val, label]) => (
+            {(deptParam === 'jewellery'
+              ? ([
+                  ['all', 'All Jewellery'],
+                  ['signature', 'Premium Jewellery'],
+                  ['everyday', 'Regular Jewellery'],
+                ] as const)
+              : ([
+                  ['all', 'All Edits'],
+                  ['everyday', 'The Everyday Edit'],
+                  ['signature', 'The Signature Collection'],
+                ] as const)
+            ).map(([val, label]) => (
               <button
                 key={val}
                 type="button"
-                onClick={() => updateParam('division', val)}
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  if (!val || val === 'all') next.delete('division');
+                  else next.set('division', val);
+                  if (deptParam === 'jewellery') next.delete('sub');
+                  setSearchParams(next);
+                  setVisibleCount(INITIAL_VISIBLE);
+                }}
                 className={`filter-option ${divisionParam === val ? 'filter-option--active' : ''}`}
               >
                 {label}
@@ -306,15 +414,19 @@ export function CollectionsPage({
           <div style={{ maxWidth: '640px', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <StageReveal immediate>
               <p className="eyebrow eyebrow--dark">
-                {deptParam === 'jewellery'
-                  ? 'Jewellery Department'
-                  : deptParam === 'accessories'
-                    ? 'Fashion Accessories'
-                    : divisionParam === 'everyday'
-                      ? 'Accessible Daily Elegance'
-                      : divisionParam === 'signature'
-                        ? 'Handcrafted Occasion Wear'
-                        : 'RUHA BOUTIQUE Catalogue'}
+                {deptParam === 'jewellery' && divisionParam === 'signature'
+                  ? 'Exclusive & Luxury Range'
+                  : deptParam === 'jewellery' && divisionParam === 'everyday'
+                    ? 'Regular Jewellery Range'
+                    : deptParam === 'jewellery'
+                      ? 'Jewellery Department'
+                      : deptParam === 'accessories'
+                        ? 'Fashion Accessories'
+                        : divisionParam === 'everyday'
+                          ? 'Accessible Daily Elegance'
+                          : divisionParam === 'signature'
+                            ? 'Handcrafted Occasion Wear'
+                            : 'RUHA BOUTIQUE Catalogue'}
               </p>
             </StageReveal>
             <EditorialLineReveal immediate>
@@ -332,6 +444,106 @@ export function CollectionsPage({
           />
         </div>
       </section>
+
+      {/* Printed Dresses — Dedicated Length Subcategory Options */}
+      {isPrintedDressesView && (
+        <section
+          aria-label="Choose printed dress length"
+          className="surface-ivory"
+          style={{ borderBottom: '1px solid var(--cream-deep)', paddingBlock: '1rem' }}
+        >
+          <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <p className="caption-meta" style={{ fontSize: '0.62rem', color: 'var(--champagne)' }}>
+                {subParam === 'premium-dresses' ? 'Shop Premium Dresses by Length' : 'Shop Printed Dresses by Length'}
+              </p>
+              <Link
+                to={subParam === 'premium-dresses' ? '/premium-dresses' : '/printed-dresses'}
+                className="caption-meta"
+                style={{ fontSize: '0.62rem', textDecoration: 'underline', color: 'var(--umber)' }}
+              >
+                All Length Cards
+              </Link>
+            </div>
+            <div className="chip-scroll-row" role="tablist" aria-label="Printed dress lengths">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={lengthParam === 'all'}
+                onClick={() => updateParam('length', 'all')}
+                className={`filter-chip ${lengthParam === 'all' ? 'filter-chip--active' : ''}`}
+                style={{ whiteSpace: 'nowrap', minHeight: 38, paddingInline: '1rem' }}
+              >
+                All Lengths
+              </button>
+              {DRESS_LENGTH_OPTIONS.map((opt) => (
+                <button
+                  key={opt.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={lengthParam === opt.slug}
+                  onClick={() => updateParam('length', opt.slug)}
+                  className={`filter-chip ${lengthParam === opt.slug ? 'filter-chip--active' : ''}`}
+                  style={{ whiteSpace: 'nowrap', minHeight: 38, paddingInline: '1rem' }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Jewellery Department — Dedicated Subcategory Tabs */}
+      {isDivisionJewelleryView && (
+        <section
+          aria-label="Choose jewellery category"
+          className="surface-ivory"
+          style={{ borderBottom: '1px solid var(--cream-deep)', paddingBlock: '1rem' }}
+        >
+          <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <p className="caption-meta" style={{ fontSize: '0.62rem', color: 'var(--champagne)' }}>
+                {divisionParam === 'signature'
+                  ? 'Shop Premium Jewellery by Style'
+                  : 'Shop Regular Jewellery by Style'}
+              </p>
+              <Link
+                to={divisionParam === 'signature' ? '/premium-jewellery' : '/regular-jewellery'}
+                className="caption-meta"
+                style={{ fontSize: '0.62rem', textDecoration: 'underline', color: 'var(--umber)' }}
+              >
+                All 8 Category Cards
+              </Link>
+            </div>
+            <div className="chip-scroll-row" role="tablist" aria-label="Jewellery categories">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={subParam === 'all'}
+                onClick={() => updateParam('sub', 'all')}
+                className={`filter-chip ${subParam === 'all' ? 'filter-chip--active' : ''}`}
+                style={{ whiteSpace: 'nowrap', minHeight: 38, paddingInline: '1rem' }}
+              >
+                All {divisionParam === 'signature' ? 'Premium' : 'Regular'}
+              </button>
+              {jewelleryTabSubcategories.map((sub) => (
+                <button
+                  key={sub.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={subParam === sub.slug}
+                  onClick={() => updateParam('sub', sub.slug)}
+                  className={`filter-chip ${subParam === sub.slug ? 'filter-chip--active' : ''}`}
+                  style={{ whiteSpace: 'nowrap', minHeight: 38, paddingInline: '1rem' }}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Visual Occasions Grid when visiting /occasions */}
       {presetOccasionsView && occasionParam === 'all' && (

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigationType } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -37,6 +37,7 @@ import { SearchOverlay } from './SearchOverlay';
 import { WishlistDrawer } from './WishlistDrawer';
 import { EnquiryBagDrawer } from './EnquiryBagDrawer';
 import { AccountModal } from './AccountModal';
+import { BackNavigation } from './BackNavigation';
 
 type MegaKey = 'women' | 'jewellery' | 'accessories' | 'occasions' | null;
 
@@ -202,9 +203,12 @@ const MEGA_MENUS: Record<Exclude<MegaKey, null>, MegaConfig> = {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const siteConfig = useSiteConfig();
   const { savedIds, setDrawerOpen: setWishlistOpen } = useWishlist();
   const { count: bagCount, setDrawerOpen: setBagOpen } = useEnquiryBag();
+  const scrollPositionsRef = useRef<Map<string, number>>(new Map());
+  const prevLocationKeyRef = useRef<string>(location.key);
 
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -231,11 +235,38 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Track scroll position per history entry key so Back/Forward restores scroll position
+  useEffect(() => {
+    const saveScroll = () => {
+      scrollPositionsRef.current.set(location.key, window.scrollY);
+    };
+    window.addEventListener('scroll', saveScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', saveScroll);
+    };
+  }, [location.key]);
+
   useEffect(() => {
     setMenuOpen(false);
     setActiveMega(null);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [location.pathname, location.search]);
+
+    if (prevLocationKeyRef.current !== location.key) {
+      prevLocationKeyRef.current = location.key;
+      if (navigationType === 'POP') {
+        const savedY = scrollPositionsRef.current.get(location.key);
+        if (typeof savedY === 'number') {
+          window.requestAnimationFrame(() => {
+            window.scrollTo({ top: savedY, behavior: 'auto' });
+            window.setTimeout(() => {
+              window.scrollTo({ top: savedY, behavior: 'auto' });
+            }, 120);
+          });
+          return;
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [location.key, location.pathname, location.search, navigationType]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -673,6 +704,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
 
       <main id="main-content" style={{ flex: 1 }}>
+        <BackNavigation />
         {children}
       </main>
 

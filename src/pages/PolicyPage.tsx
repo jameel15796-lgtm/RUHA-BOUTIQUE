@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { EditorialLineReveal, PageTransition, StageReveal } from '../components/MotionPrimitives';
 
 type PolicyType = 'privacy' | 'terms' | 'shipping';
@@ -82,22 +81,6 @@ export function PolicyPage({ type }: { type: PolicyType }) {
     <PageTransition>
       <section className="section-compact surface-cream" style={{ borderBottom: '1px solid var(--cream-deep)' }}>
         <div className="container-narrow">
-          <Link
-            to="/"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontSize: 'var(--text-xs)',
-              letterSpacing: '0.14em',
-              textTransform: 'uppercase',
-              color: 'var(--umber)',
-              marginBottom: '1.5rem',
-            }}
-          >
-            <ArrowLeft size={14} strokeWidth={1.5} />
-            <span>Back to Home</span>
-          </Link>
           <StageReveal immediate>
             <p className="eyebrow eyebrow--dark" style={{ marginBottom: '0.75rem' }}>
               {doc.eyebrow}
