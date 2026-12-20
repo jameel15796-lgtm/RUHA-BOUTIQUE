@@ -5,10 +5,12 @@ import {
   ACCESSORIES_SUBCATEGORIES,
   CRAFT_MACRO_IMAGE,
   CREATIONS,
+  EVERYDAY_SUBCATEGORIES,
   HERO_IMAGE,
   JEWELLERY_SUBCATEGORIES,
   JOURNAL_THEMES,
   OCCASIONS,
+  SIGNATURE_SUBCATEGORIES,
 } from '../data/catalog';
 import {
   buildWhatsAppCollectionMessage,
@@ -72,47 +74,44 @@ const HERO_SLIDES: HeroSlide[] = [
   },
 ];
 
-const CIRCLE_CATEGORIES = [
-  { label: 'Suits', image: '/images/collection-suits.jpg', to: '/collections?department=clothing&category=suits' },
-  { label: 'Kurta Sets', image: '/images/product-suit-01.jpg', to: '/collections?department=clothing&division=everyday&sub=kurta-sets' },
-  { label: 'Lehengas', image: '/images/collection-lehengas.jpg', to: '/collections?department=clothing&category=lehengas' },
-  { label: 'Sarees', image: '/images/collection-sarees.jpg', to: '/collections?department=clothing&category=sarees' },
-  { label: 'Bridal', image: '/images/ref-lehenga-ivory-couture.jpg', to: '/collections?occasion=bridal' },
-  { label: 'Jewellery', image: '/images/placeholder-necklace.svg', to: '/jewellery' },
-  { label: 'Earrings & Jhumkas', image: '/images/placeholder-earrings.svg', to: '/collections?department=jewellery&sub=jhumkas' },
-  { label: 'Accessories', image: '/images/placeholder-accessories.svg', to: '/accessories' },
+const PREMIUM_CATEGORIES = [
+  ...SIGNATURE_SUBCATEGORIES.map((sub) => ({
+    label: sub.label,
+    image: sub.image,
+    to:
+      sub.slug === 'premium-dresses'
+        ? '/premium-dresses'
+        : `/collections?department=clothing&division=signature&sub=${sub.slug}`,
+    position: sub.slug === 'premium-anarkali' ? '50% 24%' : '50% 18%',
+  })),
+  {
+    label: 'Premium Jewellery',
+    image: 'https://images.pexels.com/photos/12708653/pexels-photo-12708653.jpeg?auto=compress&cs=tinysrgb&w=720',
+    to: '/premium-jewellery',
+    position: '50% 30%',
+  },
 ];
 
-const EVERYDAY_CARDS = [
+const REGULAR_CATEGORIES = [
+  ...EVERYDAY_SUBCATEGORIES.map((sub) => ({
+    label: sub.label,
+    image: sub.image,
+    to:
+      sub.slug === 'printed-dresses'
+        ? '/printed-dresses'
+        : `/collections?department=clothing&division=everyday&sub=${sub.slug}`,
+    position:
+      sub.slug === 'printed-dresses'
+        ? '50% 34%'
+        : sub.slug === 'anarkali'
+          ? '50% 24%'
+          : '50% 18%',
+  })),
   {
-    title: 'Everyday Suits',
-    subtitle: 'Effortless daily poise',
-    image: '/images/product-suit-01.jpg',
-    to: '/collections?department=clothing&division=everyday&sub=everyday-suits',
-  },
-  {
-    title: 'Kurta Sets',
-    subtitle: 'Tailored paired silhouettes',
-    image: '/images/collection-suits.jpg',
-    to: '/collections?department=clothing&division=everyday&sub=kurta-sets',
-  },
-  {
-    title: 'Cotton Outfits',
-    subtitle: 'Breathable natural weaves',
-    image: '/images/product-suit-02.jpg',
-    to: '/collections?department=clothing&division=everyday&sub=cotton-outfits',
-  },
-  {
-    title: 'Casual Sarees',
-    subtitle: 'Lightweight fluid drapes',
-    image: '/images/collection-sarees.jpg',
-    to: '/collections?department=clothing&division=everyday&sub=casual-sarees',
-  },
-  {
-    title: 'Lightly Embroidered',
-    subtitle: 'Subtle festive accents',
-    image: '/images/product-suit-01-detail.jpg',
-    to: '/collections?department=clothing&division=everyday&sub=lightly-embroidered',
+    label: 'Jewellery',
+    image: 'https://images.pexels.com/photos/21787515/pexels-photo-21787515.jpeg?auto=compress&cs=tinysrgb&w=720',
+    to: '/regular-jewellery',
+    position: '50% 42%',
   },
 ];
 
@@ -138,14 +137,6 @@ export function HomePage() {
   useEffect(() => {
     document.title = 'RUHA BOUTIQUE — Women’s Fashion, Jewellery & Accessories';
   }, []);
-
-  const signatureItems = CREATIONS.filter(
-    (c) => c.department === 'clothing' && c.division === 'signature' && c.featured,
-  ).concat(
-    CREATIONS.filter(
-      (c) => c.department === 'clothing' && c.division === 'signature' && !c.featured,
-    ).slice(0, 2),
-  ).slice(0, 6);
 
   const bestSellerItems = BEST_SELLER_CODES.map((code) =>
     CREATIONS.find((c) => c.referenceCode === code),
@@ -181,17 +172,20 @@ export function HomePage() {
       {/* 2. Hero Banner Carousel */}
       <HeroCarousel slides={HERO_SLIDES} />
 
-      {/* 3. Shop By Category — Circular Portrait Strip */}
-      <section className="section-compact surface-ivory" aria-labelledby="circle-category-heading">
+      {/* 3. Shop by Premium Categories — Exclusive & Luxury Range */}
+      <section className="section-compact surface-ivory" aria-labelledby="premium-category-heading">
         <div className="container">
           <div className="section-heading-center">
-            <h2 id="circle-category-heading" className="heading-lg">
-              Shop By Category
+            <p className="eyebrow eyebrow--dark" style={{ marginBottom: '0.35rem' }}>
+              Exclusive &amp; Luxury Range
+            </p>
+            <h2 id="premium-category-heading" className="heading-lg">
+              Shop by Premium Categories
             </h2>
           </div>
 
-          <HorizontalCarousel ariaLabel="Shop by category" trackClassName="category-circle-row">
-            {CIRCLE_CATEGORIES.map((cat) => (
+          <HorizontalCarousel ariaLabel="Shop by Premium Categories" trackClassName="category-circle-row">
+            {PREMIUM_CATEGORIES.map((cat) => (
               <Link
                 key={cat.label}
                 to={cat.to}
@@ -204,7 +198,7 @@ export function HomePage() {
                     loading="eager"
                     decoding="async"
                     className="frame-cover-img category-circle__img"
-                    style={{ objectPosition: '50% 18%' }}
+                    style={{ objectPosition: cat.position }}
                   />
                 </div>
                 <span className="category-circle__label">{cat.label}</span>
@@ -213,106 +207,55 @@ export function HomePage() {
           </HorizontalCarousel>
 
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.35rem' }}>
-            <Link to="/collections" className="btn btn-outline" style={{ minHeight: 40, padding: '0.45rem 2.1rem' }}>
+            <Link to="/signature-collection" className="btn btn-outline" style={{ minHeight: 40, padding: '0.45rem 2.1rem' }}>
               View All
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 4. The Everyday Edit — Horizontal Editorial Carousel */}
-      <section className="section-compact surface-ivory" aria-labelledby="everyday-edit-heading">
+      {/* 4. Shop by Regular Categories — Affordable & Everyday Range */}
+      <section
+        className="section-compact surface-ivory"
+        aria-labelledby="regular-category-heading"
+        style={{ borderTop: '1px solid var(--cream-deep)' }}
+      >
         <div className="container">
-          <div className="split-heading split-heading--row" style={{ marginBottom: '1.1rem' }}>
-            <div>
-              <p className="eyebrow eyebrow--dark" style={{ marginBottom: '0.35rem' }}>
-                Accessible &amp; Refined
-              </p>
-              <h2 id="everyday-edit-heading" className="heading-lg">
-                The Everyday Edit
-              </h2>
-            </div>
-            <Link to="/everyday-edit" className="btn-text">
-              <span>Explore All</span>
-              <ArrowRight size={14} strokeWidth={1.5} />
-            </Link>
+          <div className="section-heading-center">
+            <p className="eyebrow eyebrow--dark" style={{ marginBottom: '0.35rem' }}>
+              Affordable &amp; Everyday Range
+            </p>
+            <h2 id="regular-category-heading" className="heading-lg">
+              Shop by Regular Categories
+            </h2>
           </div>
 
-          <HorizontalCarousel ariaLabel="The Everyday Edit" trackClassName="editorial-card-row">
-            {EVERYDAY_CARDS.map((card) => (
+          <HorizontalCarousel ariaLabel="Shop by Regular Categories" trackClassName="category-circle-row">
+            {REGULAR_CATEGORIES.map((cat) => (
               <Link
-                key={card.title}
-                to={card.to}
-                className="editorial-overlay-card touch-zoom-trigger"
+                key={cat.label}
+                to={cat.to}
+                className="category-circle"
               >
-                <div className="editorial-overlay-card__frame touch-zoom-frame">
+                <div className="category-circle__frame">
                   <img
-                    src={card.image}
-                    alt={card.title}
+                    src={cat.image}
+                    alt={cat.label}
                     loading="lazy"
                     decoding="async"
-                    className="frame-cover-img touch-zoom-img"
-                    style={{ objectPosition: '50% 18%' }}
+                    className="frame-cover-img category-circle__img"
+                    style={{ objectPosition: cat.position }}
                   />
-                  <div className="editorial-overlay-card__scrim" aria-hidden="true" />
-                  <div className="editorial-overlay-card__copy">
-                    <h3>{card.title}</h3>
-                    <p>{card.subtitle}</p>
-                    <span className="editorial-overlay-card__cta">Explore</span>
-                  </div>
                 </div>
+                <span className="category-circle__label">{cat.label}</span>
               </Link>
             ))}
           </HorizontalCarousel>
-        </div>
-      </section>
 
-      {/* 5. The Signature Collection — Warm Cream Split Feature Panel */}
-      <section className="section-compact surface-ivory" aria-labelledby="signature-panel-heading">
-        <div className="container">
-          <div className="cream-feature-panel">
-            <div className="cream-feature-panel__intro">
-              <p className="eyebrow eyebrow--dark" style={{ marginBottom: '0.35rem' }}>
-                Exclusive Craft
-              </p>
-              <h2 id="signature-panel-heading" className="heading-lg">
-                The Signature Collection
-              </h2>
-              <p className="prose-body" style={{ fontSize: 'var(--text-sm)' }}>
-                Hand-embroidered suits, designer lehengas, luxury sarees, and occasion ensembles
-                developed with artisans in Lucknow &amp; Chandigarh.
-              </p>
-              <Link to="/signature-collection" className="btn btn-outline" style={{ alignSelf: 'flex-start', marginTop: '0.4rem' }}>
-                Explore More
-              </Link>
-            </div>
-
-            <div className="cream-feature-panel__carousel">
-              <HorizontalCarousel ariaLabel="The Signature Collection" trackClassName="signature-white-row">
-                {signatureItems.map((item) => (
-                  <Link
-                    key={item.id}
-                    to={`/product/${item.slug}`}
-                    className="signature-white-card touch-zoom-trigger"
-                  >
-                    <div className="signature-white-card__frame touch-zoom-frame">
-                      <img
-                        src={item.images[0].src}
-                        alt={item.images[0].alt}
-                        loading="lazy"
-                        decoding="async"
-                        className="frame-cover-img touch-zoom-img"
-                        style={{ objectPosition: '50% 18%' }}
-                      />
-                    </div>
-                    <div className="signature-white-card__meta">
-                      <h3>{item.name}</h3>
-                      <span>{item.collection.charAt(0).toUpperCase() + item.collection.slice(1)} · View</span>
-                    </div>
-                  </Link>
-                ))}
-              </HorizontalCarousel>
-            </div>
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.35rem' }}>
+            <Link to="/everyday-edit" className="btn btn-outline" style={{ minHeight: 40, padding: '0.45rem 2.1rem' }}>
+              View All
+            </Link>
           </div>
         </div>
       </section>
