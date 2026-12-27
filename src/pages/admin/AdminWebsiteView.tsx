@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Edit2, Eye, EyeOff, Lock, Plus, Star, Trash2 } from 'lucide-react';
+import {
+  canSafelyDeleteCategory,
+  formatDepartmentLabel,
+  formatDivisionLabel,
+} from '../../lib/categoryFiltering';
 import type { SupabaseSession } from '../../lib/supabaseAuth';
 import {
   deleteBanner,
@@ -319,7 +324,7 @@ export function AdminWebsiteView({
           <label className="field-group"><span className="field-label">Image URL</span><input className="field-input" value={cImageUrl} onChange={(e) => setCImageUrl(e.target.value)} placeholder="https://..." /></label>
           <label className="field-group"><span className="field-label">Department</span>
             <select className="field-select" value={cDept} onChange={(e) => setCDept(e.target.value as typeof cDept)}>
-              <option value="clothing">Clothing</option>
+              <option value="clothing">Women’s Fashion</option>
               <option value="jewellery">Jewellery</option>
               <option value="accessories">Accessories</option>
             </select>
@@ -340,13 +345,19 @@ export function AdminWebsiteView({
             </select>
           </label>
           <label className="field-group"><span className="field-label">Order</span><input className="field-input" type="number" value={cOrder} onChange={(e) => setCOrder(e.target.value)} /></label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', minHeight: 42 }}>
+            <input type="checkbox" checked={cIsActive} onChange={(e) => setCIsActive(e.target.checked)} /> Active
+          </label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', minHeight: 42 }}>
+            <input type="checkbox" checked={cIsHidden} onChange={(e) => setCIsHidden(e.target.checked)} /> Hidden on storefront
+          </label>
           <button type="submit" className="btn btn-primary" style={{ minHeight: 42 }}>
             <Plus size={14} /> {cEditingId ? 'Update' : 'Add'}
           </button>
         </form>
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>Order</th><th>Category</th><th>Department / Range</th><th>Parent</th><th>Assigned</th><th>Visibility</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Order</th><th>Category</th><th>Department / Range</th><th>Parent</th><th>Assigned</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
               {categories.length === 0 ? (
                 <tr><td colSpan={7} style={{ color: 'var(--umber)', padding: '1rem' }}>No categories in Supabase yet.</td></tr>
@@ -354,16 +365,40 @@ export function AdminWebsiteView({
                 categories.map((c) => {
                   const parent = c.parent_id ? categories.find((x) => x.id === c.parent_id) : null;
                   const count = products.filter((p) => p.collection_id === c.id).length;
+                  const safeToDelete = canSafelyDeleteCategory(count);
                   return (
                     <tr key={c.id}>
                       <td>{c.sort_order}</td>
-                      <td><strong>{c.title}</strong> <span style={{ color: 'var(--umber)', fontSize: '0.7rem' }}>({c.slug})</span></td>
-                      <td>{c.department} {c.division ? `· ${c.division === 'signature' ? 'Premium' : 'Regular'}` : ''}</td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                          {c.image_url && (
+                            <img
+                              src={c.image_url}
+                              alt={c.title}
+                              style={{ width: 32, height: 32, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--cream-deep)', flexShrink: 0 }}
+                            />
+                          )}
+                          <div>
+                            <strong>{c.title}</strong>{' '}
+                            <span style={{ color: 'var(--umber)', fontSize: '0.7rem' }}>({c.slug})</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{formatDepartmentLabel(c.department)}{c.division ? ` · ${formatDivisionLabel(c.division)}` : ''}</td>
                       <td style={{ fontSize: '0.72rem', color: 'var(--umber)' }}>{parent?.title || '—'}</td>
                       <td>{count}</td>
-                      <td><span className={`admin-badge ${c.is_hidden ? 'admin-badge--muted' : 'admin-badge--green'}`}>{c.is_hidden ? 'Hidden' : 'Visible'}</span></td>
                       <td>
-                        <div style={{ display: 'flex', gap: '0.35rem' }}>
+                        <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+                          <span className={`admin-badge ${c.is_active === false ? 'admin-badge--red' : 'admin-badge--green'}`}>
+                            {c.is_active === false ? 'Inactive' : 'Active'}
+                          </span>
+                          <span className={`admin-badge ${c.is_hidden ? 'admin-badge--muted' : 'admin-badge--gold'}`}>
+                            {c.is_hidden ? 'Hidden' : 'Visible'}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                           <button
                             type="button"
                             className="admin-btn-sm"
@@ -385,6 +420,22 @@ export function AdminWebsiteView({
                           <button
                             type="button"
                             className="admin-btn-sm"
+                            title={c.is_active === false ? 'Activate category' : 'Deactivate category'}
+                            onClick={async () => {
+                              try {
+                                await upsertCollection(session, { ...c, is_active: c.is_active === false });
+                                onNotify(c.is_active === false ? 'Category activated.' : 'Category deactivated.', 'ok');
+                                await load();
+                              } catch (err) {
+                                onNotify(err instanceof Error ? err.message : 'Update failed.', 'err');
+                              }
+                            }}
+                          >
+                            {c.is_active === false ? 'Activate' : 'Deactivate'}
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn-sm"
                             onClick={async () => {
                               try {
                                 await upsertCollection(session, { ...c, is_hidden: !c.is_hidden });
@@ -400,8 +451,18 @@ export function AdminWebsiteView({
                           <button
                             type="button"
                             className="admin-btn-sm admin-btn-sm--danger"
+                            disabled={!safeToDelete}
+                            title={
+                              safeToDelete
+                                ? 'Delete unused category'
+                                : `Cannot delete: ${count} product(s) assigned`
+                            }
                             onClick={async () => {
-                              if (!window.confirm(`Delete category "${c.title}"?`)) return;
+                              if (!safeToDelete) {
+                                onNotify(`Cannot delete "${c.title}" because ${count} product(s) are assigned.`, 'err');
+                                return;
+                              }
+                              if (!window.confirm(`Delete unused category "${c.title}"?`)) return;
                               try {
                                 await deleteCollection(session, c.id);
                                 onNotify('Category deleted.', 'ok');

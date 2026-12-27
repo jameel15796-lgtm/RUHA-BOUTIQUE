@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Archive,
   ArrowDown,
@@ -33,7 +34,14 @@ import {
 } from '../../lib/adminApi';
 import { downloadCsvTemplate, parseProductsCsv, slugifyProductName } from '../../lib/csvImport';
 import { formatPriceMinor } from '../../lib/commerce';
-import { SAREE_SIZE_OPTIONS, STANDARD_GARMENT_SIZES } from '../../types/commerce';
+import {
+  filterCollectionsForProduct,
+  formatDepartmentLabel,
+  formatDivisionLabel,
+  isCollectionCompatible,
+  shouldShowDressLength,
+} from '../../lib/categoryFiltering';
+import { JEWELLERY_SIZE_OPTIONS, SAREE_SIZE_OPTIONS, STANDARD_GARMENT_SIZES } from '../../types/commerce';
 import type { AdminCollectionRow, AdminMediaRow, AdminProductRow, AdminVariantRow } from './AdminTypes';
 
 const PAGE_SIZE = 15;
@@ -126,7 +134,6 @@ export function AdminProductsView({
       setRows(prodRes.rows);
       setTotal(prodRes.total);
       setCollections(colRows);
-      if (!collectionId && colRows[0]?.id) setCollectionId(colRows[0].id);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load products.';
       setError(msg);
@@ -134,7 +141,7 @@ export function AdminProductsView({
     } finally {
       setLoading(false);
     }
-  }, [session, page, search, deptFilter, categoryFilter, statusFilter, collectionId, onNotify]);
+  }, [session, page, search, deptFilter, categoryFilter, statusFilter, onNotify]);
 
   useEffect(() => {
     void loadData();
@@ -147,7 +154,7 @@ export function AdminProductsView({
     setSlug('');
     setDepartment('clothing');
     setDivision('signature');
-    setCollectionId(collections[0]?.id || '');
+    setCollectionId('');
     setSubcategory('');
     setColorSummary('');
     setDressLength('');
@@ -245,6 +252,51 @@ export function AdminProductsView({
     );
     setEditorOpen(true);
   };
+
+  const handleDepartmentChange = (nextDept: 'clothing' | 'jewellery' | 'accessories') => {
+    setDepartment(nextDept);
+    const nextDiv: 'everyday' | 'signature' | '' = nextDept === 'accessories' ? '' : division;
+    if (nextDept === 'accessories') setDivision('');
+    if (!shouldShowDressLength(nextDept)) setDressLength('');
+    const currentCol = collections.find((c) => c.id === collectionId);
+    if (currentCol && !isCollectionCompatible(currentCol, nextDept, nextDiv)) {
+      setCollectionId('');
+      if (subcategory === currentCol.slug) setSubcategory('');
+    }
+    if (!editingId && nextDept === 'jewellery') {
+      setVariants(
+        JEWELLERY_SIZE_OPTIONS.map((s) => ({
+          sku: '',
+          size_label: s,
+          price_major: '',
+          stock_quantity: '0',
+          unlimited_stock: false,
+          is_active: true,
+        })),
+      );
+    }
+  };
+
+  const handleDivisionChange = (nextDiv: 'everyday' | 'signature' | '') => {
+    setDivision(nextDiv);
+    const currentCol = collections.find((c) => c.id === collectionId);
+    if (currentCol && !isCollectionCompatible(currentCol, department, nextDiv)) {
+      setCollectionId('');
+      if (subcategory === currentCol.slug) setSubcategory('');
+    }
+  };
+
+  const compatibleCategories = filterCollectionsForProduct(
+    collections,
+    department,
+    division,
+    editingId ? collectionId : undefined,
+  );
+
+  const toolbarCategories =
+    deptFilter === 'all'
+      ? collections
+      : collections.filter((c) => c.department === deptFilter);
 
   const applyPresetSizes = (preset: 'apparel' | 'saree' | 'free') => {
     const existingIds = variants.map((v) => v.id).filter((id): id is string => Boolean(id));
@@ -558,23 +610,28 @@ export function AdminProductsView({
           </div>
           <select
             className="field-select"
-            style={{ minHeight: 38, width: 150 }}
+            style={{ minHeight: 38, width: 165 }}
             value={deptFilter}
-            onChange={(e) => { setDeptFilter(e.target.value); setPage(1); }}
+            onChange={(e) => {
+              const nextDept = e.target.value;
+              setDeptFilter(nextDept);
+              setCategoryFilter('all');
+              setPage(1);
+            }}
           >
             <option value="all">All Departments</option>
-            <option value="clothing">Clothing</option>
+            <option value="clothing">Women’s Fashion</option>
             <option value="jewellery">Jewellery</option>
             <option value="accessories">Accessories</option>
           </select>
           <select
             className="field-select"
-            style={{ minHeight: 38, width: 165 }}
+            style={{ minHeight: 38, width: 175 }}
             value={categoryFilter}
             onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
           >
             <option value="all">All Categories</option>
-            {collections.map((c) => (
+            {toolbarCategories.map((c) => (
               <option key={c.id} value={c.id}>{c.title}</option>
             ))}
           </select>
@@ -655,8 +712,11 @@ export function AdminProductsView({
                         </div>
                       </td>
                       <td>
-                        <div>{p.collections?.title || p.department}</div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--umber)' }}>{p.division || p.department}</div>
+                        <div>{p.collections?.title || formatDepartmentLabel(p.department)}</div>
+                        <div style={{ fontSize: '0.68rem', color: 'var(--umber)' }}>
+                          {formatDepartmentLabel(p.department)}
+                          {p.division ? ` · ${formatDivisionLabel(p.division)}` : ''}
+                        </div>
                       </td>
                       <td>
                         <div style={{ fontWeight: 600 }}>{formatPriceMinor(p.price_minor, p.currency_code) || '—'}</div>
@@ -783,23 +843,57 @@ export function AdminProductsView({
               <label className="field-group"><span className="field-label">SKU / Reference *</span><input className="field-input" required value={sku} onChange={(e) => setSku(e.target.value)} /></label>
               <label className="field-group"><span className="field-label">URL Slug (auto if blank)</span><input className="field-input" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="auto-generated-from-name" /></label>
               <label className="field-group"><span className="field-label">Department *</span>
-                <select className="field-select" value={department} onChange={(e) => setDepartment(e.target.value as typeof department)}>
+                <select className="field-select" value={department} onChange={(e) => handleDepartmentChange(e.target.value as typeof department)}>
                   <option value="clothing">Women’s Fashion</option>
                   <option value="jewellery">Jewellery</option>
                   <option value="accessories">Accessories</option>
                 </select>
               </label>
               <label className="field-group"><span className="field-label">Range / Division</span>
-                <select className="field-select" value={division} onChange={(e) => setDivision(e.target.value as typeof division)}>
+                <select className="field-select" value={division} onChange={(e) => handleDivisionChange(e.target.value as typeof division)}>
                   <option value="signature">Premium</option>
                   <option value="everyday">Regular</option>
-                  <option value="">None</option>
+                  <option value="">All / None</option>
                 </select>
               </label>
               <label className="field-group"><span className="field-label">Category *</span>
-                <select className="field-select" required value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
-                  {collections.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                <select
+                  className="field-select"
+                  required
+                  value={collectionId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setCollectionId(nextId);
+                    const picked = collections.find((c) => c.id === nextId);
+                    if (picked && !subcategory.trim()) {
+                      setSubcategory(picked.slug);
+                    }
+                  }}
+                >
+                  <option value="">
+                    {compatibleCategories.length === 0
+                      ? 'No matching categories available'
+                      : 'Select a category…'}
+                  </option>
+                  {compatibleCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}{!c.is_active ? ' (Inactive)' : ''}
+                    </option>
+                  ))}
                 </select>
+                {compatibleCategories.length === 0 && (
+                  <span style={{ fontSize: '0.68rem', color: 'var(--wine)' }}>
+                    No active categories for {formatDepartmentLabel(department)}
+                    {division ? ` (${formatDivisionLabel(division)})` : ''}.{' '}
+                    <Link
+                      to="/admin/website"
+                      onClick={() => setEditorOpen(false)}
+                      style={{ color: 'var(--espresso)', textDecoration: 'underline' }}
+                    >
+                      Create category →
+                    </Link>
+                  </span>
+                )}
               </label>
               <label className="field-group"><span className="field-label">Subcategory Slug</span><input className="field-input" value={subcategory} onChange={(e) => setSubcategory(e.target.value)} placeholder="e.g. designer-lehengas" /></label>
               <label className="field-group"><span className="field-label">Colour(s)</span><input className="field-input" value={colorSummary} onChange={(e) => setColorSummary(e.target.value)} placeholder="e.g. Ivory & Muted Gold" /></label>
@@ -822,20 +916,28 @@ export function AdminProductsView({
                 <label className="field-group"><span className="field-label">Wholesale Min Qty</span><input className="field-input" type="number" min="1" value={wholesaleMinQty} onChange={(e) => setWholesaleMinQty(e.target.value)} /></label>
               )}
               <label className="field-group"><span className="field-label">Low Stock Alert At</span><input className="field-input" type="number" min="0" value={lowStockThreshold} onChange={(e) => setLowStockThreshold(e.target.value)} /></label>
-              <label className="field-group"><span className="field-label">Dress Length (optional)</span>
-                <select className="field-select" value={dressLength} onChange={(e) => setDressLength(e.target.value as typeof dressLength)}>
-                  <option value="">Not applicable</option>
-                  <option value="short">Short</option>
-                  <option value="knee-length">Knee-Length</option>
-                  <option value="midi">Midi</option>
-                  <option value="long">Long</option>
-                </select>
-              </label>
+              {shouldShowDressLength(department) && (
+                <label className="field-group"><span className="field-label">Dress Length (optional)</span>
+                  <select className="field-select" value={dressLength} onChange={(e) => setDressLength(e.target.value as typeof dressLength)}>
+                    <option value="">Not applicable</option>
+                    <option value="short">Short</option>
+                    <option value="knee-length">Knee-Length</option>
+                    <option value="midi">Midi</option>
+                    <option value="long">Long</option>
+                  </select>
+                </label>
+              )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.8rem' }}>
-              <label className="field-group"><span className="field-label">Fabric</span><input className="field-input" value={fabricStatus} onChange={(e) => setFabricStatus(e.target.value)} /></label>
-              <label className="field-group"><span className="field-label">Embroidery</span><input className="field-input" value={embroideryStatus} onChange={(e) => setEmbroideryStatus(e.target.value)} /></label>
+              <label className="field-group">
+                <span className="field-label">{department === 'clothing' ? 'Fabric' : 'Material'}</span>
+                <input className="field-input" value={fabricStatus} onChange={(e) => setFabricStatus(e.target.value)} />
+              </label>
+              <label className="field-group">
+                <span className="field-label">{department === 'clothing' ? 'Embroidery' : 'Finish / Craft'}</span>
+                <input className="field-input" value={embroideryStatus} onChange={(e) => setEmbroideryStatus(e.target.value)} />
+              </label>
             </div>
 
             <label className="field-group"><span className="field-label">Short Note</span><input className="field-input" value={shortNote} onChange={(e) => setShortNote(e.target.value)} /></label>
