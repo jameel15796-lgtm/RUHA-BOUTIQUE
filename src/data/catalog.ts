@@ -77,6 +77,7 @@ export interface CreationItem {
   featured: boolean;
   newEdition: boolean;
   colorSummary: string;
+  colors?: Array<{ name: string; hex: string }>;
   shortNote: string;
   description: string;
   craftsmanshipNote: string;

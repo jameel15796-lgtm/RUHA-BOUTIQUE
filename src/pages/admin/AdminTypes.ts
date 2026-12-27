@@ -1,3 +1,5 @@
+import type { SavedProductColour } from '../../lib/colourPalette';
+
 export type AdminRole = 'user' | 'staff' | 'admin';
 
 export type AdminPermissionKey =
@@ -81,6 +83,7 @@ export interface AdminProductRow {
   description: string;
   craftsmanship_note: string;
   color_summary: string;
+  colors?: SavedProductColour[];
   fabric_status: string;
   embroidery_status: string;
   care_instructions: string;

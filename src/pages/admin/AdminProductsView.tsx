@@ -10,8 +10,10 @@ import {
   Eye,
   EyeOff,
   ImagePlus,
+  Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -23,10 +25,12 @@ import {
   deleteProductPermanently,
   fetchAdminProducts,
   fetchAllCollections,
+  fetchCustomColours,
   getPublicMediaUrl,
   isMediaPreviewConfigured,
   isMediaUploadConfigured,
   reorderProductMedia,
+  saveCustomColours,
   saveProductWithVariants,
   updateProductFlags,
   updateProductMediaMetadata,
@@ -41,8 +45,21 @@ import {
   isCollectionCompatible,
   shouldShowDressLength,
 } from '../../lib/categoryFiltering';
+import {
+  getCategoryDescriptionTemplate,
+  hasCustomizedDescriptions,
+  type ProductDescriptionFields,
+} from '../../lib/categoryDescriptions';
+import {
+  MULTICOLOUR_GRADIENT,
+  formatColourSummary,
+  hydrateProductColours,
+  isMulticolourSwatch,
+  type SavedProductColour,
+} from '../../lib/colourPalette';
 import { JEWELLERY_SIZE_OPTIONS, SAREE_SIZE_OPTIONS, STANDARD_GARMENT_SIZES } from '../../types/commerce';
 import type { AdminCollectionRow, AdminMediaRow, AdminProductRow, AdminVariantRow } from './AdminTypes';
+import { ColourPaletteModal } from './ColourPaletteModal';
 
 const PAGE_SIZE = 15;
 const SUPPORTED_CURRENCIES = ['INR', 'GBP', 'USD', 'CAD', 'AUD'] as const;
@@ -86,7 +103,9 @@ export function AdminProductsView({
   const [division, setDivision] = useState<'everyday' | 'signature' | ''>('signature');
   const [collectionId, setCollectionId] = useState('');
   const [subcategory, setSubcategory] = useState('');
-  const [colorSummary, setColorSummary] = useState('');
+  const [selectedColours, setSelectedColours] = useState<SavedProductColour[]>([]);
+  const [customColours, setCustomColours] = useState<SavedProductColour[]>([]);
+  const [colourModalOpen, setColourModalOpen] = useState(false);
   const [dressLength, setDressLength] = useState<'' | 'short' | 'knee-length' | 'midi' | 'long'>('');
   const [currencyCode, setCurrencyCode] = useState('INR');
   const [priceMajor, setPriceMajor] = useState('');
@@ -101,6 +120,13 @@ export function AdminProductsView({
   const [fabricStatus, setFabricStatus] = useState('Confirmed upon enquiry');
   const [embroideryStatus, setEmbroideryStatus] = useState('Confirmed upon enquiry');
   const [careInstructions, setCareInstructions] = useState('');
+  const [descEdited, setDescEdited] = useState<Record<keyof ProductDescriptionFields, boolean>>({
+    shortNote: false,
+    description: false,
+    craftsmanshipNote: false,
+    careInstructions: false,
+  });
+  const [appliedTemplateSlug, setAppliedTemplateSlug] = useState<string | null>(null);
   const [isPublished, setIsPublished] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [isBestSeller, setIsBestSeller] = useState(false);
@@ -120,7 +146,7 @@ export function AdminProductsView({
     setLoading(true);
     setError('');
     try {
-      const [prodRes, colRows] = await Promise.all([
+      const [prodRes, colRows, savedCustom] = await Promise.all([
         fetchAdminProducts(session, {
           page,
           pageSize: PAGE_SIZE,
@@ -130,10 +156,12 @@ export function AdminProductsView({
           status: statusFilter,
         }),
         fetchAllCollections(session),
+        fetchCustomColours(session),
       ]);
       setRows(prodRes.rows);
       setTotal(prodRes.total);
       setCollections(colRows);
+      setCustomColours(savedCustom);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load products.';
       setError(msg);
@@ -156,7 +184,8 @@ export function AdminProductsView({
     setDivision('signature');
     setCollectionId('');
     setSubcategory('');
-    setColorSummary('');
+    setSelectedColours([]);
+    setColourModalOpen(false);
     setDressLength('');
     setCurrencyCode('INR');
     setPriceMajor('');
@@ -171,6 +200,13 @@ export function AdminProductsView({
     setFabricStatus('Confirmed upon enquiry');
     setEmbroideryStatus('Confirmed upon enquiry');
     setCareInstructions('');
+    setDescEdited({
+      shortNote: false,
+      description: false,
+      craftsmanshipNote: false,
+      careInstructions: false,
+    });
+    setAppliedTemplateSlug(null);
     setIsPublished(false);
     setIsFeatured(false);
     setIsBestSeller(false);
@@ -203,7 +239,8 @@ export function AdminProductsView({
     setDivision(p.division || '');
     setCollectionId(p.collection_id);
     setSubcategory(p.subcategory || '');
-    setColorSummary(p.color_summary || '');
+    setSelectedColours(hydrateProductColours(p.colors, p.color_summary, customColours));
+    setColourModalOpen(false);
     setDressLength(p.dress_length || '');
     setCurrencyCode(p.currency_code || 'INR');
     setPriceMajor(p.price_minor !== null ? String(p.price_minor / 100) : '');
@@ -218,6 +255,14 @@ export function AdminProductsView({
     setFabricStatus(p.fabric_status || 'Confirmed upon enquiry');
     setEmbroideryStatus(p.embroidery_status || 'Confirmed upon enquiry');
     setCareInstructions(p.care_instructions || '');
+    // Always preserve saved descriptions when opening an existing product (or copy).
+    setDescEdited({
+      shortNote: Boolean((p.short_note || '').trim()),
+      description: Boolean((p.description || '').trim()),
+      craftsmanshipNote: Boolean((p.craftsmanship_note || '').trim()),
+      careInstructions: Boolean((p.care_instructions || '').trim()),
+    });
+    setAppliedTemplateSlug(null);
     setIsPublished(duplicate ? false : p.is_published);
     setIsFeatured(p.is_featured);
     setIsBestSeller(p.is_best_seller);
@@ -283,6 +328,63 @@ export function AdminProductsView({
     if (currentCol && !isCollectionCompatible(currentCol, department, nextDiv)) {
       setCollectionId('');
       if (subcategory === currentCol.slug) setSubcategory('');
+    }
+  };
+
+  const applyDescriptionTemplate = (slugValue: string, forceReplace = false) => {
+    const tpl = getCategoryDescriptionTemplate(slugValue);
+    if (!tpl) return;
+    const isCustom = hasCustomizedDescriptions(
+      { shortNote, description, craftsmanshipNote, careInstructions },
+      descEdited,
+    );
+    if (!forceReplace && isCustom) {
+      const ok = window.confirm('Replace your customized descriptions with the new category suggestions?');
+      if (!ok) return;
+    }
+    setShortNote(tpl.shortNote);
+    setDescription(tpl.description);
+    setCraftsmanshipNote(tpl.craftsmanshipNote);
+    setCareInstructions(tpl.careInstructions);
+    setDescEdited({
+      shortNote: false,
+      description: false,
+      craftsmanshipNote: false,
+      careInstructions: false,
+    });
+    setAppliedTemplateSlug(slugValue);
+  };
+
+  const handleRestoreSuggestedDescriptions = () => {
+    const picked = collections.find((c) => c.id === collectionId);
+    if (!picked) {
+      onNotify('Select a category first to restore suggested descriptions.', 'err');
+      return;
+    }
+    const tpl = getCategoryDescriptionTemplate(picked.slug);
+    if (!tpl) {
+      onNotify(`No suggested template available for "${picked.title}".`, 'err');
+      return;
+    }
+    const isCustom = hasCustomizedDescriptions(
+      { shortNote, description, craftsmanshipNote, careInstructions },
+      descEdited,
+    );
+    if (isCustom && !window.confirm('Replace your customized descriptions with the new category suggestions?')) {
+      return;
+    }
+    applyDescriptionTemplate(picked.slug, true);
+    onNotify(`Restored suggested descriptions for ${picked.title}.`, 'ok');
+  };
+
+  const handleAddCustomColour = async (colour: SavedProductColour) => {
+    const next = [...customColours, colour];
+    setCustomColours(next);
+    const result = await saveCustomColours(session, next);
+    if (result.syncedToDb) {
+      onNotify(`Custom colour "${colour.name}" saved for future listings.`, 'ok');
+    } else {
+      onNotify(`Custom colour "${colour.name}" saved on this product & browser.`, 'ok');
     }
   };
 
@@ -372,7 +474,8 @@ export function AdminProductsView({
           department,
           division: division || null,
           subcategory: subcategory.trim() || null,
-          color_summary: colorSummary.trim(),
+          color_summary: formatColourSummary(selectedColours),
+          colors: selectedColours,
           dress_length: dressLength || null,
           short_note: shortNote.trim(),
           description: description.trim(),
@@ -702,11 +805,28 @@ export function AdminProductsView({
                           )}
                           <div>
                             <div style={{ fontWeight: 600, color: 'var(--espresso)' }}>{p.name}</div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--umber)' }}>
-                              {p.reference_code} · {activeVars.length || p.sizes.length} sizes · {(p.product_media || []).length} img
-                              {p.color_summary ? ` · ${p.color_summary}` : ''}
-                              {p.is_best_seller ? ' · ★ Best Seller' : ''}
-                              {p.is_featured ? ' · Featured' : ''}
+                            <div style={{ fontSize: '0.68rem', color: 'var(--umber)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.3rem' }}>
+                              <span>{p.reference_code} · {activeVars.length || p.sizes.length} sizes · {(p.product_media || []).length} img</span>
+                              {p.color_summary && (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                  <span>·</span>
+                                  {Array.isArray(p.colors) && p.colors.slice(0, 4).map((c) => (
+                                    <span
+                                      key={`${p.id}-${c.name}`}
+                                      className="colour-dot"
+                                      style={{
+                                        width: 10,
+                                        height: 10,
+                                        background: isMulticolourSwatch(c) ? MULTICOLOUR_GRADIENT : c.hex,
+                                      }}
+                                      title={c.name}
+                                    />
+                                  ))}
+                                  <span>{p.color_summary}</span>
+                                </span>
+                              )}
+                              {p.is_best_seller ? <span>· ★ Best Seller</span> : null}
+                              {p.is_featured ? <span>· Featured</span> : null}
                             </div>
                           </div>
                         </div>
@@ -865,8 +985,11 @@ export function AdminProductsView({
                     const nextId = e.target.value;
                     setCollectionId(nextId);
                     const picked = collections.find((c) => c.id === nextId);
-                    if (picked && !subcategory.trim()) {
-                      setSubcategory(picked.slug);
+                    if (picked) {
+                      if (!subcategory.trim()) {
+                        setSubcategory(picked.slug);
+                      }
+                      applyDescriptionTemplate(picked.slug);
                     }
                   }}
                 >
@@ -896,7 +1019,49 @@ export function AdminProductsView({
                 )}
               </label>
               <label className="field-group"><span className="field-label">Subcategory Slug</span><input className="field-input" value={subcategory} onChange={(e) => setSubcategory(e.target.value)} placeholder="e.g. designer-lehengas" /></label>
-              <label className="field-group"><span className="field-label">Colour(s)</span><input className="field-input" value={colorSummary} onChange={(e) => setColorSummary(e.target.value)} placeholder="e.g. Ivory & Muted Gold" /></label>
+              <div className="field-group" style={{ gridColumn: 'span 1' }}>
+                <span className="field-label">Colour(s)</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ minHeight: 38, justifyContent: 'center', fontSize: '0.72rem', gap: '0.4rem' }}
+                    onClick={() => setColourModalOpen(true)}
+                  >
+                    <Palette size={14} />
+                    {selectedColours.length > 0
+                      ? `Select Colours (${selectedColours.length})`
+                      : 'Select Colours'}
+                  </button>
+                  {selectedColours.length > 0 && (
+                    <div className="colour-chip-list">
+                      {selectedColours.map((c) => (
+                        <span key={c.name} className="colour-selected-chip">
+                          <span
+                            className="colour-dot"
+                            style={{
+                              background: isMulticolourSwatch(c) ? MULTICOLOUR_GRADIENT : c.hex,
+                            }}
+                          />
+                          <span>{c.name}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${c.name}`}
+                            className="colour-selected-chip__x"
+                            onClick={() =>
+                              setSelectedColours((prev) =>
+                                prev.filter((item) => item.name.toLowerCase() !== c.name.toLowerCase()),
+                              )
+                            }
+                          >
+                            <X size={11} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
               <label className="field-group"><span className="field-label">Currency</span>
                 <select className="field-select" value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)}>
                   {SUPPORTED_CURRENCIES.map((cur) => <option key={cur} value={cur}>{cur}</option>)}
@@ -940,11 +1105,106 @@ export function AdminProductsView({
               </label>
             </div>
 
-            <label className="field-group"><span className="field-label">Short Note</span><input className="field-input" value={shortNote} onChange={(e) => setShortNote(e.target.value)} /></label>
-            <label className="field-group"><span className="field-label">Full Description</span><textarea className="field-input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.8rem' }}>
-              <label className="field-group"><span className="field-label">Craftsmanship Note</span><textarea className="field-input" rows={2} value={craftsmanshipNote} onChange={(e) => setCraftsmanshipNote(e.target.value)} /></label>
-              <label className="field-group"><span className="field-label">Care Instructions</span><textarea className="field-input" rows={2} value={careInstructions} onChange={(e) => setCareInstructions(e.target.value)} /></label>
+            <div style={{ borderTop: '1px solid var(--cream-deep)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div>
+                  <span className="field-label" style={{ margin: 0 }}>Product Descriptions &amp; Details</span>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--umber)', marginTop: 2 }}>
+                    {appliedTemplateSlug
+                      ? 'Auto-filled from selected category. Every field remains editable.'
+                      : 'Select a category to suggest tailored luxury copy, or customize freely.'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="admin-btn-sm"
+                  onClick={handleRestoreSuggestedDescriptions}
+                  disabled={!collectionId}
+                  title="Restore category-specific suggested content"
+                >
+                  <RotateCcw size={12} /> Restore Suggested Content
+                </button>
+              </div>
+
+              <label className="field-group">
+                <span className="field-label">
+                  Short Note
+                  {shortNote.trim() && (
+                    <span className={`desc-status-badge ${descEdited.shortNote ? 'desc-status-badge--custom' : 'desc-status-badge--suggested'}`}>
+                      {descEdited.shortNote ? 'Customized' : 'Suggested'}
+                    </span>
+                  )}
+                </span>
+                <input
+                  className="field-input"
+                  value={shortNote}
+                  onChange={(e) => {
+                    setShortNote(e.target.value);
+                    setDescEdited((prev) => ({ ...prev, shortNote: true }));
+                  }}
+                />
+              </label>
+
+              <label className="field-group">
+                <span className="field-label">
+                  Full Description
+                  {description.trim() && (
+                    <span className={`desc-status-badge ${descEdited.description ? 'desc-status-badge--custom' : 'desc-status-badge--suggested'}`}>
+                      {descEdited.description ? 'Customized' : 'Suggested'}
+                    </span>
+                  )}
+                </span>
+                <textarea
+                  className="field-input"
+                  rows={3}
+                  value={description}
+                  onChange={(e) => {
+                    setDescription(e.target.value);
+                    setDescEdited((prev) => ({ ...prev, description: true }));
+                  }}
+                />
+              </label>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.8rem' }}>
+                <label className="field-group">
+                  <span className="field-label">
+                    Craftsmanship Note
+                    {craftsmanshipNote.trim() && (
+                      <span className={`desc-status-badge ${descEdited.craftsmanshipNote ? 'desc-status-badge--custom' : 'desc-status-badge--suggested'}`}>
+                        {descEdited.craftsmanshipNote ? 'Customized' : 'Suggested'}
+                      </span>
+                    )}
+                  </span>
+                  <textarea
+                    className="field-input"
+                    rows={2}
+                    value={craftsmanshipNote}
+                    onChange={(e) => {
+                      setCraftsmanshipNote(e.target.value);
+                      setDescEdited((prev) => ({ ...prev, craftsmanshipNote: true }));
+                    }}
+                  />
+                </label>
+                <label className="field-group">
+                  <span className="field-label">
+                    Care Instructions
+                    {careInstructions.trim() && (
+                      <span className={`desc-status-badge ${descEdited.careInstructions ? 'desc-status-badge--custom' : 'desc-status-badge--suggested'}`}>
+                        {descEdited.careInstructions ? 'Customized' : 'Suggested'}
+                      </span>
+                    )}
+                  </span>
+                  <textarea
+                    className="field-input"
+                    rows={2}
+                    value={careInstructions}
+                    onChange={(e) => {
+                      setCareInstructions(e.target.value);
+                      setDescEdited((prev) => ({ ...prev, careInstructions: true }));
+                    }}
+                  />
+                </label>
+              </div>
             </div>
 
             {/* Flags */}
@@ -1110,6 +1370,15 @@ export function AdminProductsView({
           </form>
         </div>
       )}
+
+      <ColourPaletteModal
+        open={colourModalOpen}
+        selected={selectedColours}
+        customColours={customColours}
+        onClose={() => setColourModalOpen(false)}
+        onChangeSelected={setSelectedColours}
+        onAddCustomColour={handleAddCustomColour}
+      />
 
       {/* Bulk CSV Upload Modal */}
       {csvOpen && (

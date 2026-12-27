@@ -1,5 +1,6 @@
 import type { CreationItem, CollectionSlug, DressLengthSlug, OccasionSlug, PriceTier } from '../data/catalog';
 import type { ProductVariant, SaleMode } from '../types/commerce';
+import { formatColourSummary, normalizeHex } from './colourPalette';
 
 /**
  * Optional read-only Supabase public storefront client (anon/publishable key ONLY).
@@ -57,6 +58,7 @@ interface SupabaseProductRow {
   availability_status?: string | null;
   badge_label?: string | null;
   color_summary?: string | null;
+  colors?: Array<{ name?: unknown; hex?: unknown }> | null;
   sizes?: string[] | null;
   price_minor?: number | null;
   sale_price_minor?: number | null;
@@ -178,6 +180,23 @@ function mapRowToCreationItem(row: SupabaseProductRow): CreationItem {
           },
         ];
 
+  const structuredColors = Array.isArray(row.colors)
+    ? row.colors
+        .map((c) => {
+          const name = typeof c?.name === 'string' ? c.name.trim() : '';
+          const hex = typeof c?.hex === 'string' ? normalizeHex(c.hex) : null;
+          return name && hex ? { name, hex } : null;
+        })
+        .filter((c): c is { name: string; hex: string } => c !== null)
+    : [];
+  const rawSummary = (row.color_summary || '').trim();
+  const safeColorSummary =
+    structuredColors.length > 0
+      ? formatColourSummary(structuredColors)
+      : rawSummary.startsWith('[') || rawSummary.startsWith('{')
+        ? ''
+        : rawSummary;
+
   return {
     id: row.id,
     supabaseProductId: row.id,
@@ -193,7 +212,8 @@ function mapRowToCreationItem(row: SupabaseProductRow): CreationItem {
     priceTier: normalizePriceTier(row.price_tier),
     featured: Boolean(row.is_featured || row.is_best_seller),
     newEdition: false,
-    colorSummary: row.color_summary || '',
+    colorSummary: safeColorSummary,
+    colors: structuredColors.length > 0 ? structuredColors : undefined,
     shortNote: row.short_note || '',
     description: row.description || '',
     craftsmanshipNote: row.craftsmanship_note || '',
@@ -318,7 +338,7 @@ export async function fetchPublishedSupabaseProducts(): Promise<CreationItem[] |
   const select = [
     'id,reference_code,slug,name,department,division,subcategory,dress_length',
     'occasions,price_tier,is_featured,short_note,description,craftsmanship_note',
-    'fabric_status,embroidery_status,availability_status,badge_label,color_summary',
+    'fabric_status,embroidery_status,availability_status,badge_label,color_summary,colors',
     'sizes,price_minor,sale_price_minor,currency_code,currency,stock_quantity,track_inventory',
     'sale_mode,wholesale_min_qty,is_best_seller,is_placeholder_preview,components,care_instructions',
     'material_status,finish_status,stone_details,dimensions_text,weight_text',

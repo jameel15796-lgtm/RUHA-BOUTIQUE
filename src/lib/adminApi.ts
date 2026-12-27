@@ -1,4 +1,5 @@
 import type { SupabaseSession } from './supabaseAuth';
+import { formatColourSummary, normalizeHex, type SavedProductColour } from './colourPalette';
 import type {
   AdminAuditLogRow,
   AdminBannerRow,
@@ -375,6 +376,20 @@ export async function saveProductWithVariants(
   delete body.updated_at;
   if (body.is_archived === true) {
     body.is_published = false;
+  }
+
+  // Keep human-readable `color_summary` strictly in sync with structured `colors`.
+  if (Array.isArray(productPayload.colors)) {
+    const cleanColors: SavedProductColour[] = productPayload.colors
+      .filter((c) => c && typeof c.name === 'string' && c.name.trim())
+      .map((c) => ({
+        name: c.name.trim(),
+        hex: normalizeHex(c.hex) || '#B59264',
+        ...(c.family ? { family: c.family } : {}),
+        ...(c.isCustom ? { isCustom: true } : {}),
+      }));
+    body.colors = cleanColors;
+    body.color_summary = formatColourSummary(cleanColors);
   }
 
   const activeSizes = variants.filter((v) => v.size_label.trim() && v.is_active !== false);
@@ -917,6 +932,113 @@ export async function savePaymentCurrencySetting(
     'payment_settings',
     lockedValue as unknown as Record<string, unknown>,
   );
+}
+
+// ---------- Global Custom Colours Library (store_settings + localStorage fallback) ----------
+const CUSTOM_COLOURS_STORAGE_KEY = 'ruha_admin_custom_colours_v1';
+
+function readLocalCustomColours(): SavedProductColour[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_COLOURS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: SavedProductColour[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as { name?: unknown; hex?: unknown; family?: unknown };
+      const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+      const hex = typeof obj.hex === 'string' ? normalizeHex(obj.hex) : null;
+      if (!name || !hex) continue;
+      out.push({
+        name,
+        hex,
+        family: typeof obj.family === 'string' ? obj.family : 'Custom',
+        isCustom: true,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalCustomColours(colours: readonly SavedProductColour[]): void {
+  try {
+    window.localStorage.setItem(CUSTOM_COLOURS_STORAGE_KEY, JSON.stringify(colours));
+  } catch {
+    // Ignore storage quota errors in restricted browsers.
+  }
+}
+
+export async function fetchCustomColours(session: SupabaseSession): Promise<SavedProductColour[]> {
+  const local = readLocalCustomColours();
+  try {
+    const res = await sbFetch(
+      session,
+      '/rest/v1/store_settings?key=eq.custom_colours&select=value&limit=1',
+    );
+    if (!res.ok) return local;
+    const rows = (await res.json()) as Array<{ value?: unknown }>;
+    const remoteRaw = rows[0]?.value;
+    if (!Array.isArray(remoteRaw)) return local;
+
+    const merged = new Map<string, SavedProductColour>();
+    for (const item of [...remoteRaw, ...local]) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as { name?: unknown; hex?: unknown; family?: unknown };
+      const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+      const hex = typeof obj.hex === 'string' ? normalizeHex(obj.hex) : null;
+      if (!name || !hex) continue;
+      const key = name.toLowerCase();
+      if (!merged.has(key)) {
+        merged.set(key, {
+          name,
+          hex,
+          family: typeof obj.family === 'string' ? obj.family : 'Custom',
+          isCustom: true,
+        });
+      }
+    }
+    const list = Array.from(merged.values());
+    writeLocalCustomColours(list);
+    return list;
+  } catch {
+    return local;
+  }
+}
+
+export async function saveCustomColours(
+  session: SupabaseSession,
+  colours: readonly SavedProductColour[],
+): Promise<{ syncedToDb: boolean }> {
+  const clean: SavedProductColour[] = [];
+  const seenNames = new Set<string>();
+  for (const c of colours) {
+    const name = c.name.trim();
+    const hex = normalizeHex(c.hex);
+    if (!name || !hex) continue;
+    const key = name.toLowerCase();
+    if (seenNames.has(key)) continue;
+    seenNames.add(key);
+    clean.push({ name, hex, family: c.family || 'Custom', isCustom: true });
+  }
+  writeLocalCustomColours(clean);
+
+  try {
+    const res = await sbFetch(session, '/rest/v1/store_settings?on_conflict=key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        key: 'custom_colours',
+        value: clean,
+        updated_by: session.userId,
+      }),
+    });
+    return { syncedToDb: res.ok };
+  } catch {
+    return { syncedToDb: false };
+  }
 }
 
 // ---------- Activity Logs ----------
