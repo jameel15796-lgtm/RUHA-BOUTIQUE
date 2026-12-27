@@ -5,6 +5,7 @@ import {
   decodeJwtJson,
   isValidEmail,
   isValidPhone,
+  isValidSizeLabel,
   isValidUuid,
   readJsonBodyWithLimit,
   selectJwkByKid,
@@ -140,4 +141,13 @@ test('App Check & JWT claim checks enforce nbf properly', () => {
   );
   assert.equal(futureNbf.ok, false);
   assert.equal(futureNbf.reason, 'token_not_yet_valid');
+});
+
+test('isValidSizeLabel supports clothing, free-size, and jewellery sizes while blocking unsafe input', () => {
+  for (const valid of ['XS', 'Small', 'Medium', 'Large', 'XL', 'XXL', 'Free Size', 'Custom', '2.4', '2.6', 'US 7', 'UK M', '18 in']) {
+    assert.equal(isValidSizeLabel(valid), true, `Expected valid size: ${valid}`);
+  }
+  for (const invalid of ['', '   ', 'x'.repeat(33), '<script>', 'M; DROP TABLE products', 'S\nM']) {
+    assert.equal(isValidSizeLabel(invalid), false, `Expected invalid size: ${invalid}`);
+  }
 });

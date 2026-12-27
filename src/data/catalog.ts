@@ -140,7 +140,7 @@ export const COLLECTIONS: CollectionMeta[] = [
     shortDescription:
       'Everyday suits, kurta sets, and finely embroidered three-piece silhouettes.',
     fullDescription:
-      'Spanning The Everyday Edit and The Signature Collection — from breathable daily outfits to heirloom occasion suits.',
+      'Spanning our Regular Categories and Premium Categories — from breathable daily outfits to heirloom occasion suits.',
     heroImage: '/images/collection-suits.jpg',
     imageAlt: 'Editorial preview portrait of a warm ivory and champagne-gold embroidered Indian suit',
     imageLabel: 'Preview Study — Placeholder Imagery',
@@ -148,7 +148,7 @@ export const COLLECTIONS: CollectionMeta[] = [
   {
     slug: 'lehengas',
     title: 'Lehengas',
-    eyebrow: 'Signature Collection',
+    eyebrow: 'Premium Categories',
     shortDescription:
       'Structured skirt ensembles for weddings, sangeet, reception, and bridal dressing.',
     fullDescription:
@@ -230,7 +230,7 @@ export const EVERYDAY_SUBCATEGORIES: SubcategoryMeta[] = [
   },
   {
     slug: 'printed-dresses',
-    label: 'Printed Dresses',
+    label: 'Printed Dress',
     department: 'clothing',
     division: 'everyday',
     shortDescription: 'Flared printed silhouettes across Short, Knee-Length, Midi, and Long lengths.',
@@ -297,7 +297,7 @@ export const SIGNATURE_SUBCATEGORIES: SubcategoryMeta[] = [
   },
   {
     slug: 'premium-dresses',
-    label: 'Premium Dresses',
+    label: 'Premium Dress',
     department: 'clothing',
     division: 'signature',
     shortDescription: 'Hand-embroidered, embellished, and cocktail occasion dresses across four lengths.',
@@ -362,11 +362,11 @@ export const JOURNAL_THEMES = [
     status: 'Awaiting Photography',
   },
   {
-    id: 'family-revival',
-    category: 'Heritage & Revival',
-    title: 'Reviving a Twenty-Five-Year Family Craft After Ten Years',
+    id: 'family-heritage',
+    category: 'Heritage & Craft',
+    title: '40 Years of Legacy: Timeless Indian Artistry',
     description:
-      'Personal notes on reopening a generational clothing story and introducing traditional knowledge to modern international wardrobes.',
+      'Personal notes on four decades of craftsmanship, intricate hand embroidery, and sharing enduring Indian artistry with modern international wardrobes.',
     status: 'In Preparation',
   },
 ];
@@ -588,7 +588,7 @@ export const CREATIONS: CreationItem[] = [
     colorSummary: 'Soft cream ivory with subtle champagne needlework',
     shortNote: 'Soft cream embroidered kurta set with matching airy scalloped drape.',
     description:
-      'An airy daytime study from The Everyday Edit pairing warm ivory textures with restrained border detailing suited to family gatherings, luncheons, and relaxed celebrations.',
+      'An airy daytime study from our Regular Range pairing warm ivory textures with restrained border detailing suited to family gatherings, luncheons, and relaxed celebrations.',
     craftsmanshipNote:
       'Represents a delicate tonal border layout. Exact embroidery method and thread tone are confirmed on enquiry.',
     images: [
@@ -978,7 +978,7 @@ export const CREATIONS: CreationItem[] = [
     badgeLabel: 'Preview Study',
     colorSummary: 'Soft cream and muted champagne border',
     shortNote: 'Sheer botanical-bordered saree draped for modern everyday occasions.',
-    description: 'Fluid movement and quiet delicacy define this saree preview from The Everyday Edit.',
+    description: 'Fluid movement and quiet delicacy define this saree preview from our Regular Range.',
     craftsmanshipNote: 'Exact drape length, blouse piece details, and embroidery composition confirmed through enquiry.',
     images: [{ src: '/images/collection-sarees.jpg', alt: 'Soft cream translucent embroidered saree in sunlit interior', caption: 'Editorial preview — Saree drape study' }],
   }),

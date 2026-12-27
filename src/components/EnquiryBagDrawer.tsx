@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ShoppingBag, Trash2, X } from 'lucide-react';
+import { Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { CREATIONS } from '../data/catalog';
 import { useEnquiryBag } from '../context/EnquiryBagContext';
 import { getAbsoluteProductUrl, WHATSAPP_CONFIG } from '../config/whatsapp';
@@ -9,7 +9,7 @@ import { EASE_SILK } from '../motion/principles';
 import { WhatsAppEnquiryButton } from './WhatsAppEnquiryButton';
 
 export function EnquiryBagDrawer() {
-  const { items, removeBagItem, clearBag, drawerOpen, setDrawerOpen } = useEnquiryBag();
+  const { items, addBagItem, removeBagItem, clearBag, drawerOpen, setDrawerOpen } = useEnquiryBag();
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -31,6 +31,15 @@ export function EnquiryBagDrawer() {
       return product ? { product, size: entry.size } : null;
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  const bagIds = new Set(resolved.map((r) => r.product.id));
+  const hasClothing = resolved.some((r) => r.product.department === 'clothing');
+  const complementarySuggestions = resolved.length === 0
+    ? []
+    : CREATIONS.filter((c) => {
+        if (bagIds.has(c.id) || !c.featured) return false;
+        return hasClothing ? c.department !== 'clothing' : c.department === 'clothing';
+      }).slice(0, 2);
 
   const combinedWhatsAppMessage = [
     `Hello ${WHATSAPP_CONFIG.brandName},`,
@@ -198,6 +207,102 @@ export function EnquiryBagDrawer() {
                       are confirmed directly with you before any order.
                     </p>
                   </div>
+
+                  {complementarySuggestions.length > 0 && (
+                    <div
+                      aria-label="Complementary styling suggestions"
+                      style={{
+                        marginTop: '1rem',
+                        paddingTop: '1.1rem',
+                        borderTop: '1px solid var(--cream-deep)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.75rem',
+                      }}
+                    >
+                      <p
+                        className="caption-meta"
+                        style={{ fontSize: '0.62rem', color: 'var(--champagne)' }}
+                      >
+                        Complete the Look
+                      </p>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                        {complementarySuggestions.map((item) => (
+                          <div
+                            key={item.id}
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: '52px 1fr auto',
+                              gap: '0.7rem',
+                              alignItems: 'center',
+                              padding: '0.5rem',
+                              backgroundColor: 'var(--cream)',
+                              border: '1px solid var(--cream-deep)',
+                            }}
+                          >
+                            <Link
+                              to={`/product/${item.slug}`}
+                              onClick={() => setDrawerOpen(false)}
+                              className="frame-3-4"
+                              style={{ width: 52, borderRadius: '6px', overflow: 'hidden' }}
+                            >
+                              <img
+                                src={item.images[0].src}
+                                alt={item.images[0].alt}
+                                loading="lazy"
+                                className="frame-cover-img"
+                              />
+                            </Link>
+                            <div style={{ minWidth: 0 }}>
+                              <Link
+                                to={`/product/${item.slug}`}
+                                onClick={() => setDrawerOpen(false)}
+                                style={{
+                                  display: 'block',
+                                  fontFamily: 'var(--font-serif)',
+                                  fontSize: '0.88rem',
+                                  lineHeight: 1.25,
+                                  color: 'var(--espresso)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {item.name}
+                              </Link>
+                              <span
+                                className="caption-meta"
+                                style={{ fontSize: '0.56rem', color: 'var(--umber)' }}
+                              >
+                                {item.department} · Price on enquiry
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                addBagItem(
+                                  item.id,
+                                  item.department === 'clothing' ? 'Medium' : undefined,
+                                )
+                              }
+                              aria-label={`Add ${item.name} to enquiry bag`}
+                              className="btn btn-outline"
+                              style={{
+                                minHeight: 34,
+                                padding: '0.3rem 0.65rem',
+                                fontSize: '0.6rem',
+                                gap: '0.25rem',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <Plus size={12} strokeWidth={1.8} />
+                              <span>Add</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>

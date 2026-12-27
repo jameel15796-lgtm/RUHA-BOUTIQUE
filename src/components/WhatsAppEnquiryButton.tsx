@@ -222,10 +222,8 @@ export function WhatsAppEnquiryButton({
               <div className="preview-notice-bar" style={{ padding: '0.85rem 1rem' }}>
                 <Info size={16} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2, color: 'var(--champagne)' }} />
                 <p style={{ fontSize: 'var(--text-xs)' }}>
-                  <strong>No WhatsApp Business number is configured yet.</strong> Enter your
-                  official number (with country code) in <code>src/config/whatsapp.ts</code> or set{' '}
-                  <code>BOUTIQUE_WHATSAPP</code> in <code>.env</code> and restart the server so this
-                  button becomes a direct <code>https://wa.me/…</code> link.
+                  <strong>WhatsApp consultation is temporarily unavailable.</strong> Please copy
+                  your prepared enquiry message below and reach us via the Contact page form.
                 </p>
               </div>
 

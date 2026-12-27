@@ -35,6 +35,7 @@ import { EASE_SILK, SPRING_SNAPPY, SQUASH_STRETCH_TAP } from '../motion/principl
 import { ConfirmationBloom, ScrollProgressThread } from './MotionPrimitives';
 import { SearchOverlay } from './SearchOverlay';
 import { WishlistDrawer } from './WishlistDrawer';
+import { HeritageSignature } from './HeritageSignature';
 import { EnquiryBagDrawer } from './EnquiryBagDrawer';
 import { AccountModal } from './AccountModal';
 import { BackNavigation } from './BackNavigation';
@@ -50,38 +51,44 @@ const MEGA_MENUS: Record<Exclude<MegaKey, null>, MegaConfig> = {
   women: {
     columns: [
       {
-        title: 'Two Clothing Edits',
+        title: 'Two Departments',
         links: [
-          { label: 'The Everyday Edit', to: '/everyday-edit' },
-          { label: 'The Signature Collection', to: '/signature-collection' },
+          { label: 'Regular Categories', to: '/everyday-edit' },
+          { label: 'Premium Categories', to: '/signature-collection' },
           { label: 'All Women’s Fashion', to: '/collections?department=clothing' },
           { label: 'New Preview Editions', to: '/collections?department=clothing&view=preview' },
         ],
       },
       {
-        title: 'Everyday Categories',
+        title: 'Regular Categories',
         links: EVERYDAY_SUBCATEGORIES.map((s) => ({
           label: s.label,
-          to: `/collections?department=clothing&division=everyday&sub=${s.slug}`,
+          to:
+            s.slug === 'printed-dresses'
+              ? '/printed-dresses'
+              : `/collections?department=clothing&division=everyday&sub=${s.slug}`,
         })),
       },
       {
-        title: 'Signature Categories',
+        title: 'Premium Categories',
         links: SIGNATURE_SUBCATEGORIES.map((s) => ({
           label: s.label,
-          to: `/collections?department=clothing&division=signature&sub=${s.slug}`,
+          to:
+            s.slug === 'premium-dresses'
+              ? '/premium-dresses'
+              : `/collections?department=clothing&division=signature&sub=${s.slug}`,
         })),
       },
     ],
     cards: [
       {
-        title: 'The Everyday Edit',
+        title: 'Regular Categories',
         subtitle: 'Easy-wearing elegance',
         image: '/images/product-suit-01.jpg',
         to: '/everyday-edit',
       },
       {
-        title: 'Signature Collection',
+        title: 'Premium Categories',
         subtitle: 'Heirloom embroidery',
         image: '/images/ref-lehenga-ivory-couture.jpg',
         to: '/signature-collection',
@@ -118,16 +125,16 @@ const MEGA_MENUS: Record<Exclude<MegaKey, null>, MegaConfig> = {
     ],
     cards: [
       {
-        title: 'Everyday Jewellery',
-        subtitle: 'Light daily accents',
-        image: '/images/placeholder-earrings.svg',
-        to: '/collections?department=jewellery&tier=accessible',
+        title: 'Regular Jewellery',
+        subtitle: 'Everyday styling accents',
+        image: 'https://images.pexels.com/photos/21787515/pexels-photo-21787515.jpeg?auto=compress&cs=tinysrgb&w=720',
+        to: '/regular-jewellery',
       },
       {
-        title: 'Bridal Jewellery',
-        subtitle: 'Ceremonial pairings',
-        image: '/images/placeholder-bridal-jewellery.svg',
-        to: '/collections?department=jewellery&sub=bridal-jewellery',
+        title: 'Premium Jewellery',
+        subtitle: 'Bridal & statement pieces',
+        image: 'https://images.pexels.com/photos/12708653/pexels-photo-12708653.jpeg?auto=compress&cs=tinysrgb&w=720',
+        to: '/premium-jewellery',
       },
     ],
   },
@@ -366,11 +373,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Menu size={22} strokeWidth={1.5} />
           </motion.button>
 
-          {/* Brand Wordmark */}
-          <Link to="/" className="brand-mark header-brand" aria-label="RUHA BOUTIQUE Home">
-            <span className="brand-mark__word">RUHA</span>
-            <span className="brand-mark__sub">Boutique</span>
-          </Link>
+          {/* Brand Wordmark + Subtle Shared Heritage Signature (logo itself unchanged) */}
+          <div className="header-brand-group">
+            <Link to="/" className="brand-mark header-brand" aria-label="RUHA BOUTIQUE Home">
+              <span className="brand-mark__word">RUHA</span>
+              <span className="brand-mark__sub">Boutique</span>
+            </Link>
+            <HeritageSignature variant="header" />
+          </div>
 
           {/* Centered Desktop Search Bar */}
           <button
@@ -452,10 +462,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
               New
             </Link>
             <Link to="/everyday-edit" className="nav-link header-subnav__link">
-              Everyday Edit
+              Regular
             </Link>
             <Link to="/signature-collection" className="nav-link header-subnav__link">
-              Signature
+              Premium
             </Link>
 
             {([
@@ -645,7 +655,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', paddingTop: '1rem' }}>
                 {[
-                  { label: 'Our Story (25-Year Legacy)', to: '/our-story' },
+                  { label: 'Our Story (40 Years of Legacy)', to: '/our-story' },
                   { label: 'Craftsmanship', to: '/craftsmanship' },
                   { label: 'Journal', to: '/journal' },
                   { label: 'Contact & Enquiries', to: '/contact' },
@@ -713,13 +723,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="container">
           <div className="footer-grid-multi">
             <div>
-              <Link to="/" className="brand-mark" style={{ alignItems: 'flex-start', marginBottom: '0.9rem' }}>
+              <Link to="/" className="brand-mark" style={{ alignItems: 'flex-start', marginBottom: '0.65rem' }}>
                 <span className="brand-mark__word" style={{ color: 'var(--ivory)' }}>RUHA</span>
                 <span className="brand-mark__sub" style={{ color: 'var(--champagne-light)' }}>Boutique</span>
               </Link>
+              <HeritageSignature variant="footer" />
               <p style={{ maxWidth: '30ch', fontSize: 'var(--text-xs)', lineHeight: 1.7, color: 'rgba(250,246,240,0.72)' }}>
-                Women’s fashion, jewellery, and accessories carrying forward a 25-year family
-                heritage revived after ~10 years — connected with Lucknow and Chandigarh.
+                An established Indian hand-embroidery fashion house offering women’s fashion,
+                jewellery, and accessories — rooted in a 40-year family legacy across Lucknow and
+                Chandigarh.
               </p>
               <p style={{ marginTop: '0.9rem', fontSize: '0.66rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--champagne-light)' }}>
                 India · UK · USA · Canada · Australia
@@ -729,9 +741,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div>
               <h2 className="footer-heading">Departments</h2>
               <ul className="footer-list">
-                <li><Link to="/everyday-edit" className="footer-link">The Everyday Edit</Link></li>
-                <li><Link to="/signature-collection" className="footer-link">The Signature Collection</Link></li>
-                <li><Link to="/jewellery" className="footer-link">Jewellery</Link></li>
+                <li><Link to="/everyday-edit" className="footer-link">Regular Categories</Link></li>
+                <li><Link to="/signature-collection" className="footer-link">Premium Categories</Link></li>
+                <li><Link to="/regular-jewellery" className="footer-link">Jewellery</Link></li>
+                <li><Link to="/premium-jewellery" className="footer-link">Premium Jewellery</Link></li>
                 <li><Link to="/accessories" className="footer-link">Accessories</Link></li>
                 <li><Link to="/collections" className="footer-link">All Catalogue</Link></li>
               </ul>

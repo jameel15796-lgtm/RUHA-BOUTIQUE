@@ -413,7 +413,8 @@ async function serveStatic(res, pathname) {
   const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
   let targetPath = path.join(DIST_DIR, safePath === '/' ? 'index.html' : safePath);
 
-  if (!targetPath.startsWith(DIST_DIR)) {
+  const relativePath = path.relative(DIST_DIR, targetPath);
+  if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
     res.writeHead(403, getSecurityHeaders('text/plain; charset=utf-8'));
     res.end('Forbidden');
     return;

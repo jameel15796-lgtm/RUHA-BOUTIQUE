@@ -107,7 +107,8 @@ export function ContactPage() {
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
                         <p className="prose-body" style={{ fontSize: 'var(--text-sm)' }}>
-                          Configure in <code>src/config/whatsapp.ts</code> or <code>BOUTIQUE_WHATSAPP</code> in <code>.env</code>.
+                          WhatsApp concierge contact is currently unavailable. Please submit an
+                          enquiry using the form on this page.
                         </p>
                         <WhatsAppEnquiryButton
                           message={buildWhatsAppCollectionMessage('occasion wear', getAbsoluteCurrentUrl())}
@@ -125,13 +126,11 @@ export function ContactPage() {
                 <div className="preview-notice-bar">
                   <Info size={18} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2, color: 'var(--champagne)' }} />
                   <div style={{ fontSize: 'var(--text-xs)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    <strong>Live Delivery Setup Requirement</strong>
+                    <strong>Concierge Follow-Up</strong>
                     <p>
-                      The enquiry form saves submissions reliably to the local server store
-                      (<code>server/data/enquiries.json</code>). To forward emails automatically to
-                      your inbox in production, supply <code>RESEND_API_KEY</code>,{' '}
-                      <code>NOTIFICATION_EMAIL</code>, and <code>FROM_EMAIL</code> in your server
-                      environment variables (see <code>.env.example</code>).
+                      Our team responds personally to every styling, sizing, and bespoke enquiry.
+                      For immediate assistance, please use the WhatsApp consultation option above
+                      or submit your enquiry through the form.
                     </p>
                   </div>
                 </div>

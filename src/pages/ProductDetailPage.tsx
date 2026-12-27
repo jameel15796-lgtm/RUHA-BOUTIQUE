@@ -5,11 +5,15 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Globe,
   Heart,
   Info,
+  MessageCircle,
   Ruler,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Truck,
 } from 'lucide-react';
 import { CREATIONS, GarmentSize, PRICE_TIER_LABELS } from '../data/catalog';
 import { useWishlist } from '../context/WishlistContext';
@@ -78,6 +82,36 @@ export function ProductDetailPage() {
   const collectionTitle =
     creation.collection.charAt(0).toUpperCase() + creation.collection.slice(1);
 
+  const lengthLabelMap: Record<string, string> = {
+    short: 'Short length',
+    'knee-length': 'Knee-length',
+    midi: 'Midi length',
+    long: 'Long length',
+  };
+
+  const conciseHighlights: string[] = isClothing
+    ? [
+        [
+          creation.dressLength ? lengthLabelMap[creation.dressLength] : collectionTitle,
+          creation.colorSummary,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        creation.sizes.length > 0
+          ? `Sizes ${creation.sizes.join(' / ')} — Size Guide & fit guidance available`
+          : 'Sizing guidance confirmed individually upon enquiry',
+        'Exact fabric, embroidery details & availability confirmed before ordering',
+      ]
+    : [
+        creation.components && creation.components.length > 0
+          ? `Includes: ${creation.components.join(' · ')}`
+          : `${collectionTitle} · ${creation.referenceCode}`,
+        creation.colorSummary
+          ? `Palette / tone: ${creation.colorSummary}`
+          : 'Finish direction shared upon enquiry',
+        'Material, finish, weight & dimensions verified individually before ordering',
+      ];
+
   // Cross-category "Style It With" pairing (clothing pairs with jewellery/accessories, and vice versa!)
   const pairedItems = CREATIONS.filter((item) =>
     isClothing
@@ -87,7 +121,7 @@ export function ProductDetailPage() {
 
   const whatsappMessage = buildWhatsAppProductMessage({
     name: creation.name,
-    category: `${collectionTitle}${creation.division ? ` — ${creation.division === 'everyday' ? 'Everyday Edit' : 'Signature Collection'}` : ''}`,
+    category: `${collectionTitle}${creation.division ? ` — ${creation.division === 'everyday' ? 'Regular Range' : 'Premium Range'}` : ''}`,
     referenceCode: creation.referenceCode,
     url: getAbsoluteProductUrl(creation.slug),
     size: isClothing ? selectedSize : undefined,
@@ -186,9 +220,9 @@ export function ProductDetailPage() {
                         : creation.department === 'jewellery' && creation.division === 'everyday'
                           ? 'Regular Jewellery'
                           : creation.division === 'everyday'
-                            ? 'The Everyday Edit'
+                            ? 'Regular Range'
                             : creation.division === 'signature'
-                              ? 'The Signature Collection'
+                              ? 'Premium Range'
                               : creation.department}
                     </span>
                     <span className="caption-meta" style={{ fontSize: '0.7rem' }}>
@@ -232,6 +266,41 @@ export function ProductDetailPage() {
               </div>
 
               <p className="prose-body">{creation.description}</p>
+
+              {/* 3 Concise Product Highlights (strictly from verified / existing metadata) */}
+              <ul
+                aria-label="Key product highlights"
+                style={{
+                  listStyle: 'none',
+                  padding: 0,
+                  margin: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                }}
+              >
+                {conciseHighlights.map((point) => (
+                  <li
+                    key={point}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.55rem',
+                      fontSize: 'var(--text-xs)',
+                      color: 'var(--espresso-soft)',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <Check
+                      size={13}
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                      style={{ color: 'var(--champagne)', marginTop: '0.2rem', flexShrink: 0 }}
+                    />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
 
               {/* Occasion Tags */}
               {creation.occasions.length > 0 && (
@@ -357,6 +426,90 @@ export function ProductDetailPage() {
                 <a href="#product-enquiry-section" className="btn btn-outline" style={{ width: '100%' }}>
                   {isClothing ? `Send Enquiry Form (${selectedSize})` : 'Send Enquiry Form'}
                 </a>
+              </div>
+
+              {/* Subtle Heritage & Service Trust Strip (no invented badges, ratings, or guarantees) */}
+              <div
+                aria-label="Boutique assurances"
+                className="pdp-trust-strip"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                  gap: '0.75rem 1rem',
+                  padding: '0.95rem 1.05rem',
+                  backgroundColor: 'var(--cream)',
+                  border: '1px solid var(--cream-deep)',
+                }}
+              >
+                {[
+                  { icon: Sparkles, title: 'A Legacy Since 1986', note: 'Heritage fashion house' },
+                  { icon: ShieldCheck, title: 'Verified Specs First', note: 'Confirmed before ordering' },
+                  { icon: MessageCircle, title: 'Personal Consultation', note: 'No upfront online payment' },
+                  { icon: Globe, title: 'International Enquiries', note: 'IN · UK · US · CA · AU' },
+                ].map(({ icon: Icon, title, note }) => (
+                  <div
+                    key={title}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', minWidth: 0 }}
+                  >
+                    <Icon
+                      size={15}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                      style={{ color: 'var(--champagne)', marginTop: '0.15rem', flexShrink: 0 }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <p
+                        style={{
+                          fontSize: '0.66rem',
+                          fontWeight: 500,
+                          letterSpacing: '0.1em',
+                          textTransform: 'uppercase',
+                          color: 'var(--espresso)',
+                          lineHeight: 1.3,
+                        }}
+                      >
+                        {title}
+                      </p>
+                      <p style={{ fontSize: '0.68rem', color: 'var(--umber)', lineHeight: 1.35 }}>
+                        {note}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Honest Shipping & Delivery Note (no fixed dates or invented fees) */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '0.6rem',
+                  fontSize: '0.74rem',
+                  color: 'var(--espresso-soft)',
+                  lineHeight: 1.55,
+                  paddingInline: '0.15rem',
+                }}
+              >
+                <Truck
+                  size={15}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                  style={{ color: 'var(--champagne)', marginTop: '0.18rem', flexShrink: 0 }}
+                />
+                <p style={{ margin: 0 }}>
+                  Delivery timelines and shipping costs depend on tailoring requirements and
+                  destination and are confirmed personally during your enquiry.{' '}
+                  <Link
+                    to="/shipping-and-returns"
+                    style={{
+                      color: 'var(--wine)',
+                      textDecoration: 'underline',
+                      textUnderlineOffset: '3px',
+                    }}
+                  >
+                    Shipping &amp; Returns
+                  </Link>
+                </p>
               </div>
 
               {/* Specification & Care Accordion */}

@@ -1,6 +1,6 @@
 # RUHA Boutique
 
-A legacy, stitched anew.
+40 Years of Heritage. A Legacy of Timeless Indian Artistry.
 
 Premium handcrafted Indian occasion wear, heritage embroidery, and a family-rooted craft story connected with **Lucknow & Chandigarh**.
 

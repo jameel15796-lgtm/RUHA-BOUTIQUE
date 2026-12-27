@@ -3095,3 +3095,174 @@ a {
     transform: none !important;
   }
 }
+
+/* ============================================================
+   Shared Brand Heritage Signature ("A Legacy Since 1986")
+   Minimal couture-house signature using existing brand tokens
+   ============================================================ */
+.header-brand-group {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-self: center;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+@media (min-width: 1080px) {
+  .header-brand-group {
+    flex-direction: row;
+    align-items: center;
+    justify-self: start;
+    gap: 0.95rem;
+  }
+}
+
+.heritage-sig__title {
+  font-family: var(--font-serif);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--espresso);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.heritage-sig__title--light {
+  color: var(--champagne-light);
+}
+
+.heritage-sig__sub {
+  font-family: var(--font-sans);
+  font-size: 0.5rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--umber);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.heritage-sig__sub--light {
+  color: rgba(250, 246, 240, 0.68);
+}
+
+.heritage-sig__diamond {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  background-color: var(--champagne-light);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.heritage-sig__diamond--dark {
+  background-color: var(--champagne);
+}
+
+.heritage-sig__hline {
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  background-color: rgba(198, 168, 124, 0.55);
+  flex-shrink: 0;
+}
+
+.heritage-sig__hline--short {
+  width: 18px;
+  background-color: var(--champagne);
+}
+
+/* Header placement — compact on mobile, refined vertical divider beside logo on desktop */
+.heritage-sig--header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.heritage-sig--header .heritage-sig__rule {
+  display: none;
+  width: 1px;
+  height: 26px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--champagne),
+    transparent
+  );
+  flex-shrink: 0;
+}
+
+.heritage-sig--header .heritage-sig__stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.08rem;
+}
+
+.heritage-sig--header .heritage-sig__title {
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+  color: var(--espresso);
+}
+
+.heritage-sig--header .heritage-sig__sub {
+  display: none;
+}
+
+@media (min-width: 1080px) {
+  .heritage-sig--header .heritage-sig__rule {
+    display: inline-block;
+  }
+
+  .heritage-sig--header .heritage-sig__stack {
+    align-items: flex-start;
+    gap: 0.18rem;
+  }
+
+  .heritage-sig--header .heritage-sig__title {
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+  }
+
+  .heritage-sig--header .heritage-sig__sub {
+    display: inline-block;
+    font-size: 0.48rem;
+    letter-spacing: 0.22em;
+  }
+}
+
+/* Footer placement — quiet couture seal beneath wordmark */
+.heritage-sig--footer {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.28rem;
+  margin-bottom: 0.9rem;
+}
+
+.heritage-sig__line-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.12rem;
+}
+
+/* Editorial placement (Our Story opening) */
+.heritage-sig--editorial {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
+}
+
+.heritage-sig--editorial .heritage-sig__title {
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+}
+
+.heritage-sig--editorial .heritage-sig__sub {
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+}

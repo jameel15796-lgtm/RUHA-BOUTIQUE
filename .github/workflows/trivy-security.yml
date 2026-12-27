@@ -2,9 +2,9 @@ name: Trivy Security Scan
 
 on:
   push:
-    branches: [main]
+    branches: [main, multi-category-phase-3]
   pull_request:
-    branches: [main]
+    branches: [main, multi-category-phase-3]
   schedule:
     - cron: "41 4 * * 1"
   workflow_dispatch:
@@ -32,4 +32,4 @@ jobs:
             -v "${GITHUB_WORKSPACE}:/repo" \
             aquasec/trivy:0.77.0 \
             fs --scanners vuln,misconfig --severity HIGH,CRITICAL \
-            --exit-code 0 --no-progress /repo
+            --exit-code 1 --no-progress /repo

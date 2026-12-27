@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import {
@@ -25,49 +25,56 @@ import { HeroCarousel, HeroSlide } from '../components/HeroCarousel';
 import { HorizontalCarousel } from '../components/HorizontalCarousel';
 import { ProductCard } from '../components/ProductCard';
 import { WhatsAppEnquiryButton } from '../components/WhatsAppEnquiryButton';
+import { AtelierCraftVideo } from '../components/AtelierCraftVideo';
+
+const SHOW_ATELIER_INSPIRATION_GALLERY = false;
+const SHOW_NEW_ARRIVALS = false;
+
+const ATELIER_CRAFT_VIDEO_URL =
+  'https://videos.pexels.com/video-files/37523886/15898194_2560_1440_30fps.mp4';
 
 const HERO_SLIDES: HeroSlide[] = [
   {
-    id: 'heirloom-revival',
+    id: 'heritage-house',
     eyebrow: 'Women’s Fashion · Jewellery · Accessories',
-    headline: 'Quiet Heirloom',
-    headlineItalic: 'Elegance, Revived',
+    headline: 'Four Decades of',
+    headlineItalic: 'Timeless Artistry',
     description:
-      'Accessible daily grace and exclusive hand-embroidered occasion wear — carrying forward a 25-year family legacy revived after ~10 years.',
+      'An established Indian hand-embroidery fashion house uniting everyday elegance and exclusive occasion wear — grounded in 40 years of legacy.',
     image: HERO_IMAGE,
     imageAlt: 'Warm ivory and champagne-gold embroidered Indian suit inside a sunlit sandstone courtyard',
     imagePosition: '76% 22%',
     ctaLabel: 'Explore Women’s Fashion',
     ctaTo: '/collections?department=clothing',
     secondaryLabel: 'Shop Jewellery',
-    secondaryTo: '/jewellery',
+    secondaryTo: '/regular-jewellery',
   },
   {
-    id: 'everyday-edit',
-    eyebrow: 'The Everyday Edit',
+    id: 'regular-categories',
+    eyebrow: 'Regular Categories',
     headline: 'Refined Ease,',
     headlineItalic: 'Every Single Day',
     description:
-      'Breathable cotton outfits, kurta sets, casual sarees, and softly detailed suits designed with the same calm luxury as our occasion wear.',
+      'Breathable cotton outfits, kurta sets, casual sarees, printed dresses, and everyday jewellery designed with calm, approachable luxury.',
     image: '/images/product-suit-01.jpg',
     imageAlt: 'Ivory and sand embroidered everyday suit framed in soft daylight',
     imagePosition: '50% 18%',
-    ctaLabel: 'Shop Everyday Edit',
+    ctaLabel: 'Shop Regular Categories',
     ctaTo: '/everyday-edit',
     secondaryLabel: 'Browse Suits',
     secondaryTo: '/collections?department=clothing&category=suits',
   },
   {
-    id: 'signature-lehengas',
-    eyebrow: 'The Signature Collection',
+    id: 'premium-categories',
+    eyebrow: 'Premium Categories',
     headline: 'Handcrafted for',
     headlineItalic: 'Milestone Moments',
     description:
-      'Statement lehengas, luxury sarees, and embroidered suits shaped alongside skilled artisans connected with Lucknow and Chandigarh.',
+      'Exclusive embroidered dresses, designer lehengas, luxury sarees, and premium jewellery shaped alongside skilled artisans connected with Lucknow and Chandigarh.',
     image: '/images/collection-lehengas.jpg',
     imageAlt: 'Deep wine bridal lehenga ensemble presented in warm gallery lighting',
     imagePosition: '55% 18%',
-    ctaLabel: 'View Signature Collection',
+    ctaLabel: 'Explore Premium Categories',
     ctaTo: '/signature-collection',
     secondaryLabel: 'Shop by Occasion',
     secondaryTo: '/occasions',
@@ -134,6 +141,8 @@ const GALLERY_TILES = [
 ];
 
 export function HomePage() {
+  const [showFullGallery, setShowFullGallery] = useState(false);
+
   useEffect(() => {
     document.title = 'RUHA BOUTIQUE — Women’s Fashion, Jewellery & Accessories';
   }, []);
@@ -267,7 +276,7 @@ export function HomePage() {
             <div className="editorial-banner__frame touch-zoom-frame">
               <img
                 src="/images/heritage-story.jpg"
-                alt="Heirloom Indian embroidery atelier scene representing the RUHA BOUTIQUE family revival"
+                alt="Heirloom Indian embroidery atelier scene representing RUHA BOUTIQUE’s 40 years of legacy"
                 loading="lazy"
                 decoding="async"
                 className="frame-cover-img touch-zoom-img"
@@ -277,10 +286,10 @@ export function HomePage() {
               <span className="editorial-banner__badge">RUHA · Atelier Stories</span>
               <div className="editorial-banner__copy">
                 <p className="eyebrow" style={{ color: 'var(--champagne-light)', marginBottom: '0.35rem' }}>
-                  Family Heritage
+                  40 Years of Heritage
                 </p>
                 <h2 id="campaign-banner-heading" className="heading-lg" style={{ color: 'var(--ivory)' }}>
-                  Twenty-Five Years of Legacy, <em>Quietly Revived</em>
+                  A Legacy of Timeless <em>Indian Artistry</em>
                 </h2>
                 <span className="btn-text btn-text--light" style={{ marginTop: '0.35rem' }}>
                   <span>Read Our Story</span>
@@ -409,7 +418,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 9. New Arrivals — Soft Cream Rounded Product Carousel */}
+      {/* 9. New Arrivals — Soft Cream Rounded Product Carousel (temporarily hidden; code & data preserved) */}
+      {SHOW_NEW_ARRIVALS && (
       <section className="section-compact surface-ivory" aria-labelledby="new-arrivals-heading">
         <div className="container">
           <div className="cream-carousel-panel">
@@ -438,9 +448,16 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* 10. Jewellery Edit — 3 Tall Editorial Feature Cards + Subcategory Chips */}
-      <section className="section-compact surface-ivory" aria-labelledby="jewellery-edit-heading">
+      <section
+        className="section-compact surface-ivory"
+        aria-labelledby="jewellery-edit-heading"
+        style={{
+          borderTop: SHOW_NEW_ARRIVALS ? 'none' : '1px solid var(--cream-deep)',
+        }}
+      >
         <div className="container">
           <div className="split-heading split-heading--row" style={{ marginBottom: '1.1rem' }}>
             <div>
@@ -521,24 +538,24 @@ export function HomePage() {
             </StageReveal>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
               <p className="eyebrow" style={{ color: 'var(--champagne-light)' }}>
-                <Sparkles size={12} style={{ marginRight: 2 }} /> 25-Year Legacy
+                <Sparkles size={12} style={{ marginRight: 2 }} /> 40 Years of Legacy
               </p>
               <h2 id="heritage-heading" className="heading-lg" style={{ color: 'var(--ivory)' }}>
-                Reviving Our Heritage <em>After Ten Years</em>
+                Four Decades of <em>Craftsmanship</em>
               </h2>
               <p className="prose-body prose-body--light">
-                RUHA BOUTIQUE carries forward ~25 years of family connection with traditional Indian
-                clothing and ~10 years of hand-embroidery experience, working with skilled artisans
-                connected with Lucknow and Chandigarh.
+                RUHA BOUTIQUE is an established Indian hand-embroidery fashion house rooted in a
+                40-year family legacy, working closely with skilled artisans connected with
+                Lucknow and Chandigarh to create timeless occasion wear.
               </p>
               <div className="heritage-stats-row">
                 <div>
-                  <span className="heritage-stat-num">~25</span>
-                  <span className="heritage-stat-lbl">Years Family Legacy</span>
+                  <span className="heritage-stat-num">40</span>
+                  <span className="heritage-stat-lbl">Years of Legacy</span>
                 </div>
                 <div>
-                  <span className="heritage-stat-num">~10</span>
-                  <span className="heritage-stat-lbl">Years Revived After</span>
+                  <span className="heritage-stat-num">4</span>
+                  <span className="heritage-stat-lbl">Decades of Craft</span>
                 </div>
                 <div>
                   <span className="heritage-stat-num">2</span>
@@ -560,7 +577,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 12. Instagram / Editorial Inspiration Gallery */}
+      {/* 12. Instagram / Editorial Inspiration Gallery (temporarily hidden; code & assets preserved) */}
+      {SHOW_ATELIER_INSPIRATION_GALLERY && (
       <section className="section surface-ivory" aria-labelledby="gallery-heading">
         <div className="container">
           <div className="split-heading split-heading--row" style={{ marginBottom: '1.25rem' }}>
@@ -578,25 +596,58 @@ export function HomePage() {
             </Link>
           </div>
 
-          <div className="gallery-mosaic">
-            {GALLERY_TILES.map((tile) => (
-              <Link
-                key={tile.src}
-                to={tile.to}
-                className="gallery-mosaic__tile touch-zoom-trigger"
+          {/* Initially display only one cinematic craftsmanship video; reveal additional images on click */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div style={{ maxWidth: '880px', width: '100%', marginInline: 'auto' }}>
+              <AtelierCraftVideo
+                src={ATELIER_CRAFT_VIDEO_URL}
+                poster="/images/craft-embroidery-macro.jpg"
+                alt="Close-up of skilled artisan hands performing traditional floral hand embroidery on cream fabric"
+              />
+            </div>
+
+            {showFullGallery && (
+              <div className="gallery-mosaic">
+                {GALLERY_TILES.slice(1).map((tile) => (
+                  <Link
+                    key={tile.src}
+                    to={tile.to}
+                    className="gallery-mosaic__tile touch-zoom-trigger"
+                  >
+                    <div className="frame-3-4 touch-zoom-frame" style={{ borderRadius: '10px' }}>
+                      <img
+                        src={tile.src}
+                        alt={tile.alt}
+                        loading="lazy"
+                        decoding="async"
+                        className="frame-cover-img touch-zoom-img"
+                        style={{ objectPosition: '50% 22%' }}
+                      />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.25rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowFullGallery((prev) => !prev)}
+                className="btn btn-outline"
+                aria-expanded={showFullGallery}
+                style={{ minHeight: 42, paddingInline: '2rem' }}
               >
-                <div className="frame-3-4 touch-zoom-frame" style={{ borderRadius: '10px' }}>
-                  <img
-                    src={tile.src}
-                    alt={tile.alt}
-                    loading="lazy"
-                    decoding="async"
-                    className="frame-cover-img touch-zoom-img"
-                    style={{ objectPosition: '50% 22%' }}
-                  />
-                </div>
-              </Link>
-            ))}
+                <span>{showFullGallery ? 'Show Less' : 'Explore More'}</span>
+                <ArrowRight
+                  size={14}
+                  strokeWidth={1.5}
+                  style={{
+                    transform: showFullGallery ? 'rotate(-90deg)' : 'rotate(0deg)',
+                    transition: 'transform 0.25s ease',
+                  }}
+                />
+              </button>
+            </div>
           </div>
 
           <div className="grid-3" style={{ marginTop: '2rem' }}>
@@ -624,9 +675,16 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Personal Styling & WhatsApp Concierge Strip */}
-      <section className="section-compact surface-cream" aria-labelledby="concierge-heading" style={{ borderTop: '1px solid var(--cream-deep)' }}>
+      <section
+        className="section-compact surface-cream"
+        aria-labelledby="concierge-heading"
+        style={{
+          borderTop: SHOW_ATELIER_INSPIRATION_GALLERY ? '1px solid var(--cream-deep)' : 'none',
+        }}
+      >
         <div className="container" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1.25rem' }}>
           <div style={{ maxWidth: '540px' }}>
             <h2 id="concierge-heading" className="heading-md">

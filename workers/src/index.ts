@@ -13,9 +13,9 @@ import {
   readBoundedUploadBytes,
 } from './lib/r2';
 import {
-  ALLOWED_SIZES,
   isValidEmail,
   isValidPhone,
+  isValidSizeLabel,
   isValidUuid,
   readJsonBodyWithLimit,
   verifyFileMagicBytes,
@@ -106,7 +106,7 @@ export default {
         return jsonResponse({ error: 'Invalid product identifier.' }, 400, corsHeaders);
       }
 
-      if (rawSize && !(ALLOWED_SIZES as readonly string[]).includes(rawSize)) {
+      if (rawSize && !isValidSizeLabel(rawSize)) {
         return jsonResponse({ error: 'Invalid preferred size.' }, 400, corsHeaders);
       }
 

@@ -5,6 +5,17 @@
 export const MAX_JSON_BODY_BYTES = 32 * 1024; // 32 KB
 export const ALLOWED_SIZES = ['Small', 'Medium', 'Large'] as const;
 
+const SAFE_SIZE_LABEL_REGEX = /^[A-Za-z0-9 .:/-]+$/;
+
+/**
+ * Validates future clothing, free-size, custom, and jewellery size labels
+ * (e.g. "XS", "Small", "XL", "XXL", "Free Size", "2.6", "US 7", "18 in").
+ */
+export function isValidSizeLabel(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length >= 1 && trimmed.length <= 32 && SAFE_SIZE_LABEL_REGEX.test(trimmed);
+}
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

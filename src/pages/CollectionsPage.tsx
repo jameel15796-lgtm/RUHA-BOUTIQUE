@@ -109,8 +109,8 @@ export function CollectionsPage({
     }
     if (deptParam === 'jewellery' && divisionParam === 'signature') return 'Premium Jewellery';
     if (deptParam === 'jewellery' && divisionParam === 'everyday') return 'Jewellery';
-    if (divisionParam === 'everyday') return 'The Everyday Edit';
-    if (divisionParam === 'signature') return 'The Signature Collection';
+    if (divisionParam === 'everyday') return 'Regular Categories';
+    if (divisionParam === 'signature') return 'Premium Categories';
     if (deptParam === 'jewellery') return 'Jewellery';
     if (deptParam === 'accessories') return 'Fashion Accessories';
     if (categoryParam !== 'all') return categoryParam.charAt(0).toUpperCase() + categoryParam.slice(1);
@@ -368,9 +368,9 @@ export function CollectionsPage({
                   ['everyday', 'Regular Jewellery'],
                 ] as const)
               : ([
-                  ['all', 'All Edits'],
-                  ['everyday', 'The Everyday Edit'],
-                  ['signature', 'The Signature Collection'],
+                  ['all', 'All Categories'],
+                  ['everyday', 'Regular Categories'],
+                  ['signature', 'Premium Categories'],
                 ] as const)
             ).map(([val, label]) => (
               <button

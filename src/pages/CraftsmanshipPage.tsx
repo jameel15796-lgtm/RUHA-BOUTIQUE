@@ -46,7 +46,7 @@ export function CraftsmanshipPage() {
         <div className="container">
           <div style={{ maxWidth: '760px', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
             <StageReveal immediate>
-              <p className="eyebrow eyebrow--dark">25-Year Legacy · Hand Embroidery</p>
+              <p className="eyebrow eyebrow--dark">40 Years of Legacy · Hand Embroidery</p>
             </StageReveal>
             <EditorialLineReveal immediate>
               <h1 className="heading-display" style={{ fontSize: 'var(--text-3xl)' }}>
@@ -55,9 +55,9 @@ export function CraftsmanshipPage() {
             </EditorialLineReveal>
             <StageReveal immediate delay={0.1}>
               <p className="prose-lead">
-                Rooted in a family legacy spanning approximately twenty-five years and revived after
-                approximately ten years, our hand-embroidery work connects us with skilled artisans
-                primarily from Lucknow and Chandigarh.
+                Rooted in a 40-year family legacy and four decades of craftsmanship, our Indian
+                hand-embroidery fashion house works closely with skilled artisans primarily from
+                Lucknow and Chandigarh.
               </p>
             </StageReveal>
           </div>
@@ -135,9 +135,9 @@ export function CraftsmanshipPage() {
               </StageReveal>
               <StageReveal delay={0.18}>
                 <p className="prose-body">
-                  With roughly ten years of family experience in hand embroidery alongside a wider
-                  twenty-five-year connection with traditional clothing, we focus on lasting balance
-                  and wearable comfort across long celebrations.
+                  Guided by four decades of craftsmanship and a 40-year family legacy in
+                  traditional Indian clothing, we focus on intricate detail, lasting balance, and
+                  wearable comfort across long celebrations.
                 </p>
               </StageReveal>
             </div>
@@ -224,9 +224,9 @@ export function CraftsmanshipPage() {
                 From One Generation to Another
               </h2>
               <p className="prose-lead prose-lead--light">
-                RUHA BOUTIQUE carries forward the passion, experience, craftsmanship, and
-                traditional knowledge of the previous generation — sharing timeless Indian occasion
-                wear with families across the United Kingdom, United States, Canada, Australia, and
+                RUHA BOUTIQUE represents a 40-year family legacy of timeless Indian artistry —
+                carrying forward generations of passion, craftsmanship, and traditional knowledge
+                to serve families across the United Kingdom, United States, Canada, Australia, and
                 India.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.9rem 1.5rem', alignItems: 'center', marginTop: '0.5rem' }}>

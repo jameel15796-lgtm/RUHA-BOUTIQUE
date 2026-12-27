@@ -88,13 +88,13 @@ export function DressDepartmentPage({
   const isPremium = department === 'premium';
   const division = isPremium ? 'signature' : 'everyday';
   const subcategory = isPremium ? 'premium-dresses' : 'printed-dresses';
-  const title = isPremium ? 'Premium Dresses' : 'Printed Dresses';
+  const title = isPremium ? 'Premium Dress' : 'Printed Dress';
   const eyebrow = isPremium
     ? 'Exclusive & Luxury Range · Hand-Embroidered & Occasion Wear'
     : 'Regular Range · Everyday Prints & Comfortable Silhouettes';
   const intro = isPremium
-    ? 'Explore hand-embroidered party wear, embellished cocktail styles, and luxury Indo-Western occasion dresses organised by dress length. Every length collection is curated separately from our Regular Printed Dresses range.'
-    : 'Browse floral, botanical, and contemporary printed silhouettes across four flattering lengths — designed for effortless, wearable everyday elegance and kept completely separate from our Premium Dresses range.';
+    ? 'Explore hand-embroidered party wear, embellished cocktail styles, and luxury Indo-Western occasion dresses organised by dress length. Every length collection is curated separately from our Regular Printed Dress range.'
+    : 'Browse floral, botanical, and contemporary printed silhouettes across four flattering lengths — designed for effortless, wearable everyday elegance and kept completely separate from our Premium Dress range.';
   const lengthCards = isPremium ? PREMIUM_DRESS_CARDS : PRINTED_DRESS_CARDS;
   const allCollectionUrl = `/collections?department=clothing&division=${division}&sub=${subcategory}`;
 

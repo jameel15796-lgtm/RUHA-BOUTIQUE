@@ -45,7 +45,7 @@ export function ProductCard({
     item.collection.charAt(0).toUpperCase() + item.collection.slice(1);
   const waMessage = buildWhatsAppProductMessage({
     name: item.name,
-    category: `${collectionTitle}${item.division ? ` — ${item.division === 'everyday' ? 'Everyday Edit' : 'Signature Collection'}` : ''}`,
+    category: `${collectionTitle}${item.division ? ` — ${item.division === 'everyday' ? 'Regular Range' : 'Premium Range'}` : ''}`,
     referenceCode: item.referenceCode,
     url: getAbsoluteProductUrl(item.slug),
     colorSummary: item.colorSummary,
@@ -54,10 +54,14 @@ export function ProductCard({
   const divisionTag =
     item.department === 'clothing'
       ? item.division === 'everyday'
-        ? 'Everyday Edit'
-        : 'Signature'
+        ? 'Regular'
+        : 'Premium'
       : item.department === 'jewellery'
-        ? PRICE_TIER_LABELS[item.priceTier]
+        ? item.division === 'signature'
+          ? 'Premium'
+          : item.division === 'everyday'
+            ? 'Regular'
+            : PRICE_TIER_LABELS[item.priceTier]
         : 'Accessory';
 
   return (

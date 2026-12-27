@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, Send } from 'lucide-react';
-import { SITE_INFO } from '../data/catalog';
+import { CREATIONS, SITE_INFO } from '../data/catalog';
 import { EASE_SILK } from '../motion/principles';
 import { ConfirmationBloom, CraftButton } from './MotionPrimitives';
 import { WhatsAppEnquiryButton } from './WhatsAppEnquiryButton';
@@ -191,6 +192,14 @@ export function EnquiryForm({
   }
 
   if (status === 'success' && serverFeedback) {
+    const pairingSuggestions = CREATIONS.filter((item) => {
+      if (!item.featured) return false;
+      if (productName && item.name === productName) return false;
+      return department === 'clothing'
+        ? item.department !== 'clothing'
+        : item.department === 'clothing';
+    }).slice(0, 2);
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 16 }}
@@ -232,9 +241,9 @@ export function EnquiryForm({
           <div className="preview-notice-bar">
             <Info size={18} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2, color: 'var(--champagne)' }} />
             <p style={{ fontSize: 'var(--text-xs)' }}>
-              <strong>Deployment note:</strong> To forward submissions directly to a verified
-              boutique inbox, configure <code>RESEND_API_KEY</code>, <code>NOTIFICATION_EMAIL</code>,
-              and <code>FROM_EMAIL</code> in the server environment.
+              <strong>Assistance note:</strong> Your enquiry reference has been recorded. For the
+              fastest response from our boutique concierge, you may also continue directly on
+              WhatsApp below.
             </p>
           </div>
         )}
@@ -258,6 +267,75 @@ export function EnquiryForm({
             Send Another Enquiry
           </CraftButton>
         </div>
+
+        {/* Optional complementary styling suggestions — never interrupts WhatsApp continuation */}
+        {pairingSuggestions.length > 0 && (
+          <div
+            aria-label="Optional styling suggestions"
+            style={{
+              marginTop: '0.5rem',
+              paddingTop: '1.15rem',
+              borderTop: '1px solid var(--cream-deep)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+            }}
+          >
+            <p className="caption-meta" style={{ fontSize: '0.62rem', color: 'var(--champagne)' }}>
+              {department === 'clothing'
+                ? 'Optional Pairing — Jewellery & Accessories'
+                : 'Optional Pairing — Women’s Fashion'}
+            </p>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                gap: '0.75rem',
+              }}
+            >
+              {pairingSuggestions.map((item) => (
+                <Link
+                  key={item.id}
+                  to={`/product/${item.slug}`}
+                  className="touch-zoom-trigger"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '56px 1fr',
+                    gap: '0.75rem',
+                    alignItems: 'center',
+                    padding: '0.5rem',
+                    backgroundColor: 'var(--ivory)',
+                    border: '1px solid var(--cream-deep)',
+                  }}
+                >
+                  <div className="frame-3-4 touch-zoom-frame" style={{ width: 56, borderRadius: '6px' }}>
+                    <img
+                      src={item.images[0].src}
+                      alt={item.images[0].alt}
+                      loading="lazy"
+                      className="frame-cover-img touch-zoom-img"
+                    />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <p
+                      style={{
+                        fontFamily: 'var(--font-serif)',
+                        fontSize: '0.9rem',
+                        lineHeight: 1.25,
+                        color: 'var(--espresso)',
+                      }}
+                    >
+                      {item.name}
+                    </p>
+                    <span className="caption-meta" style={{ fontSize: '0.56rem', color: 'var(--umber)' }}>
+                      View piece · Price on enquiry
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </motion.div>
     );
   }
