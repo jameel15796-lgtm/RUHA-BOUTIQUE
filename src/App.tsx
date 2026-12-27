@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { SiteConfigProvider } from './context/SiteConfigContext';
 import { AuthProvider } from './context/AuthContext';
 import { CatalogProvider } from './context/CatalogContext';
@@ -14,6 +15,8 @@ import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { AccountPage } from './pages/AccountPage';
 import { AdminPage } from './pages/admin/AdminPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { hasSupabaseRecoveryParams } from './lib/passwordRecovery';
 import { OurStoryPage } from './pages/OurStoryPage';
 import { CraftsmanshipPage } from './pages/CraftsmanshipPage';
 import { JournalPage } from './pages/JournalPage';
@@ -53,6 +56,20 @@ function AnimatedRoutes() {
   );
 }
 
+function RecoveryRedirectGuard() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (location.pathname === '/auth/reset-password') return;
+    if (hasSupabaseRecoveryParams(location.search, location.hash)) {
+      navigate(`/auth/reset-password${location.search}${location.hash}`, { replace: true });
+    }
+  }, [location.pathname, location.search, location.hash, navigate]);
+
+  return null;
+}
+
 function StorefrontShell() {
   return (
     <Layout>
@@ -70,7 +87,9 @@ export function App() {
             <WishlistProvider>
               <EnquiryBagProvider>
                 <BrowserRouter>
+                  <RecoveryRedirectGuard />
                   <Routes>
+                    <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
                     <Route path="/admin/*" element={<AdminPage />} />
                     <Route path="*" element={<StorefrontShell />} />
                   </Routes>

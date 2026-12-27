@@ -83,7 +83,7 @@ export function AdminPage() {
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null);
 
   // Login form state
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -153,7 +153,7 @@ export function AdminPage() {
     e.preventDefault();
     setLoginError('');
     setLoginBusy(true);
-    const res = await signInAdminWithPassword(email, password);
+    const res = await signInAdminWithPassword(username, password);
     setLoginBusy(false);
     if (!res.ok || !res.session || !res.profile) {
       setLoginError(res.message);
@@ -204,15 +204,18 @@ export function AdminPage() {
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             <label className="field-group">
-              <span className="field-label">Admin / Staff Email</span>
+              <span className="field-label">ADMIN USERNAME</span>
               <input
                 className="field-input"
-                type="email"
+                type="text"
                 required
                 autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@ruha-boutique.com"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="ruhaadmin"
               />
             </label>
             <label className="field-group">

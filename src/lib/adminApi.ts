@@ -126,8 +126,25 @@ async function sbFetch(
   return fetch(`${env.url}${path}`, { ...init, headers });
 }
 
+const ADMIN_USERNAME_EMAIL_MAP: Readonly<Record<string, string>> = Object.freeze({
+  ruhaadmin: 'jameel15796@gmail.com',
+});
+
+export function resolveAdminLoginIdentifier(identifier: string): string | null {
+  const cleaned = identifier.trim().toLowerCase();
+  if (!cleaned) return null;
+  if (Object.prototype.hasOwnProperty.call(ADMIN_USERNAME_EMAIL_MAP, cleaned)) {
+    return ADMIN_USERNAME_EMAIL_MAP[cleaned];
+  }
+  // Allow staff accounts to continue authenticating with their registered email if needed.
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleaned) && cleaned.length <= 160) {
+    return cleaned;
+  }
+  return null;
+}
+
 export async function signInAdminWithPassword(
-  email: string,
+  identifier: string,
   password: string,
 ): Promise<{ ok: boolean; session?: SupabaseSession; profile?: AdminUserProfile; message: string }> {
   const env = getEnv();
@@ -137,11 +154,15 @@ export async function signInAdminWithPassword(
       message: 'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first.',
     };
   }
+  const resolvedEmail = resolveAdminLoginIdentifier(identifier);
+  if (!resolvedEmail || !password) {
+    return { ok: false, message: 'Invalid admin username or password.' };
+  }
   try {
     const res = await fetch(`${env.url}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: { apikey: env.anonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      body: JSON.stringify({ email: resolvedEmail, password }),
     });
     const data = (await res.json().catch(() => ({}))) as {
       access_token?: string;
@@ -152,14 +173,14 @@ export async function signInAdminWithPassword(
       msg?: string;
     };
     if (!res.ok || !data.access_token || !data.user?.id) {
-      return { ok: false, message: data.error_description || data.msg || 'Invalid admin email or password.' };
+      return { ok: false, message: 'Invalid admin username or password.' };
     }
     const session: SupabaseSession = {
       accessToken: data.access_token,
       refreshToken: data.refresh_token || '',
       expiresAt: Date.now() + (data.expires_in || 3600) * 1000,
       userId: data.user.id,
-      email: data.user.email || email.trim().toLowerCase(),
+      email: data.user.email || resolvedEmail,
     };
     const profile = await fetchAdminProfile(session);
     if (!profile || (profile.role !== 'admin' && profile.role !== 'staff')) {
