@@ -46,6 +46,10 @@ import {
   shouldShowDressLength,
 } from '../../lib/categoryFiltering';
 import {
+  getDefaultSubcategoryForCategory,
+  getSubcategoryOptionsForCategory,
+} from '../../lib/subcategoryOptions';
+import {
   getCategoryDescriptionTemplate,
   hasCustomizedDescriptions,
   type ProductDescriptionFields,
@@ -102,6 +106,8 @@ export function AdminProductsView({
   const [department, setDepartment] = useState<'clothing' | 'jewellery' | 'accessories'>('clothing');
   const [division, setDivision] = useState<'everyday' | 'signature' | ''>('signature');
   const [collectionId, setCollectionId] = useState('');
+  const [originalCollectionId, setOriginalCollectionId] = useState('');
+  const [originalSubcategory, setOriginalSubcategory] = useState('');
   const [subcategory, setSubcategory] = useState('');
   const [selectedColours, setSelectedColours] = useState<SavedProductColour[]>([]);
   const [customColours, setCustomColours] = useState<SavedProductColour[]>([]);
@@ -183,6 +189,8 @@ export function AdminProductsView({
     setDepartment('clothing');
     setDivision('signature');
     setCollectionId('');
+    setOriginalCollectionId('');
+    setOriginalSubcategory('');
     setSubcategory('');
     setSelectedColours([]);
     setColourModalOpen(false);
@@ -238,7 +246,16 @@ export function AdminProductsView({
     setDepartment(p.department);
     setDivision(p.division || '');
     setCollectionId(p.collection_id);
-    setSubcategory(p.subcategory || '');
+    setOriginalCollectionId(duplicate ? '' : p.collection_id);
+    setOriginalSubcategory(duplicate ? '' : p.subcategory || '');
+    if (duplicate) {
+      const dupCol = collections.find((c) => c.id === p.collection_id) || null;
+      const validOpts = getSubcategoryOptionsForCategory(dupCol, p.division || '');
+      const matched = validOpts.find((o) => o.slug === (p.subcategory || ''));
+      setSubcategory(matched ? matched.slug : validOpts[0]?.slug || dupCol?.slug || '');
+    } else {
+      setSubcategory(p.subcategory || '');
+    }
     setSelectedColours(hydrateProductColours(p.colors, p.color_summary, customColours));
     setColourModalOpen(false);
     setDressLength(p.dress_length || '');
@@ -306,7 +323,14 @@ export function AdminProductsView({
     const currentCol = collections.find((c) => c.id === collectionId);
     if (currentCol && !isCollectionCompatible(currentCol, nextDept, nextDiv)) {
       setCollectionId('');
-      if (subcategory === currentCol.slug) setSubcategory('');
+      setSubcategory('');
+    } else if (currentCol) {
+      const validSubs = getSubcategoryOptionsForCategory(currentCol, nextDiv);
+      if (!validSubs.some((s) => s.slug === subcategory)) {
+        setSubcategory(validSubs[0]?.slug || '');
+      }
+    } else {
+      setSubcategory('');
     }
     if (!editingId && nextDept === 'jewellery') {
       setVariants(
@@ -327,7 +351,16 @@ export function AdminProductsView({
     const currentCol = collections.find((c) => c.id === collectionId);
     if (currentCol && !isCollectionCompatible(currentCol, department, nextDiv)) {
       setCollectionId('');
-      if (subcategory === currentCol.slug) setSubcategory('');
+      setSubcategory('');
+    } else if (currentCol) {
+      const preserved =
+        editingId && currentCol.id === originalCollectionId ? originalSubcategory : undefined;
+      const validSubs = getSubcategoryOptionsForCategory(currentCol, nextDiv, preserved);
+      if (!validSubs.some((s) => s.slug === subcategory)) {
+        setSubcategory(validSubs[0]?.slug || '');
+      }
+    } else {
+      setSubcategory('');
     }
   };
 
@@ -393,6 +426,17 @@ export function AdminProductsView({
     department,
     division,
     editingId ? collectionId : undefined,
+  );
+
+  const selectedCategory = collections.find((c) => c.id === collectionId) || null;
+  const preserveSavedSub =
+    editingId && selectedCategory && selectedCategory.id === originalCollectionId
+      ? originalSubcategory
+      : undefined;
+  const subcategoryOptions = getSubcategoryOptionsForCategory(
+    selectedCategory,
+    division,
+    preserveSavedSub,
   );
 
   const toolbarCategories =
@@ -473,7 +517,11 @@ export function AdminProductsView({
           name: name.trim(),
           department,
           division: division || null,
-          subcategory: subcategory.trim() || null,
+          subcategory:
+            subcategory.trim() ||
+            getDefaultSubcategoryForCategory(selectedCategory, division) ||
+            selectedCategory?.slug ||
+            null,
           color_summary: formatColourSummary(selectedColours),
           colors: selectedColours,
           dress_length: dressLength || null,
@@ -986,10 +1034,14 @@ export function AdminProductsView({
                     setCollectionId(nextId);
                     const picked = collections.find((c) => c.id === nextId);
                     if (picked) {
-                      if (!subcategory.trim()) {
-                        setSubcategory(picked.slug);
+                      if (editingId && picked.id === originalCollectionId && originalSubcategory) {
+                        setSubcategory(originalSubcategory);
+                      } else {
+                        setSubcategory(getDefaultSubcategoryForCategory(picked, division));
                       }
                       applyDescriptionTemplate(picked.slug);
+                    } else {
+                      setSubcategory('');
                     }
                   }}
                 >
@@ -1018,7 +1070,33 @@ export function AdminProductsView({
                   </span>
                 )}
               </label>
-              <label className="field-group"><span className="field-label">Subcategory Slug</span><input className="field-input" value={subcategory} onChange={(e) => setSubcategory(e.target.value)} placeholder="e.g. designer-lehengas" /></label>
+              <label className="field-group">
+                <span className="field-label">Subcategory</span>
+                <select
+                  className="field-select"
+                  value={subcategoryOptions.some((o) => o.slug === subcategory) ? subcategory : ''}
+                  disabled={!selectedCategory}
+                  onChange={(e) => setSubcategory(e.target.value)}
+                >
+                  {!selectedCategory ? (
+                    <option value="">Select a category first…</option>
+                  ) : (
+                    subcategoryOptions.map((opt) => (
+                      <option key={opt.slug} value={opt.slug}>
+                        {opt.label}
+                      </option>
+                    ))
+                  )}
+                </select>
+                {selectedCategory && (
+                  <span style={{ fontSize: '0.64rem', color: 'var(--umber)' }}>
+                    Database slug:{' '}
+                    <code style={{ fontSize: '0.64rem' }}>
+                      {subcategory || getDefaultSubcategoryForCategory(selectedCategory, division)}
+                    </code>
+                  </span>
+                )}
+              </label>
               <div className="field-group" style={{ gridColumn: 'span 1' }}>
                 <span className="field-label">Colour(s)</span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
