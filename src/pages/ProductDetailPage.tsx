@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -7,17 +7,28 @@ import {
   ChevronRight,
   Globe,
   Heart,
-  Info,
-  MessageCircle,
+  Minus,
+  Plus,
   Ruler,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Truck,
+  Zap,
 } from 'lucide-react';
-import { CREATIONS, GarmentSize, PRICE_TIER_LABELS } from '../data/catalog';
+import { type GarmentSize } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
 import { useWishlist } from '../context/WishlistContext';
-import { useEnquiryBag } from '../context/EnquiryBagContext';
+import { useCart } from '../context/EnquiryBagContext';
+import {
+  formatPriceMinor,
+  getDisplaySizeLabel,
+  getEffectiveSaleMode,
+  getProductVariants,
+  isProductOnlinePurchasable,
+  resolveProductPrice,
+  resolveProductStock,
+} from '../lib/commerce';
 import {
   buildWhatsAppProductMessage,
   getAbsoluteProductUrl,
@@ -32,29 +43,42 @@ import { WhatsAppEnquiryButton } from '../components/WhatsAppEnquiryButton';
 
 export function ProductDetailPage() {
   const { slug } = useParams();
-  const creation = CREATIONS.find((item) => item.slug === slug);
+  const navigate = useNavigate();
+  const { items: catalogItems, findBySlug } = useCatalog();
+  const creation = findBySlug(slug);
   const { isSaved, toggleSaved } = useWishlist();
-  const { isInBag, addBagItem, setDrawerOpen: setBagOpen } = useEnquiryBag();
+  const { addBagItem, setDrawerOpen: setBagOpen } = useCart();
 
-  const [selectedSize, setSelectedSize] = useState<GarmentSize>('Medium');
+  const variants = useMemo(
+    () => (creation ? getProductVariants(creation) : []),
+    [creation],
+  );
+  const firstAvailableSize = useMemo(() => {
+    const avail = variants.find((v) => v.stockQuantity === null || v.stockQuantity > 0);
+    return (avail?.size || variants[0]?.size || 'M') as GarmentSize;
+  }, [variants]);
+
+  const [selectedSize, setSelectedSize] = useState<GarmentSize>(firstAvailableSize);
+  const [quantity, setQuantity] = useState<number>(1);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState<number>(0);
-  const [openSection, setOpenSection] = useState<string>('primary');
+  const [openSection, setOpenSection] = useState<string>('');
   const [showStickyBar, setShowStickyBar] = useState(false);
 
   useEffect(() => {
-    setSelectedSize('Medium');
+    setSelectedSize(firstAvailableSize);
+    setQuantity(1);
     setGalleryIndex(0);
-    setOpenSection('primary');
+    setOpenSection('');
     if (creation) {
       document.title = `${creation.name} — RUHA BOUTIQUE`;
     } else {
       document.title = 'Creation Not Found — RUHA BOUTIQUE';
     }
-  }, [creation]);
+  }, [creation, firstAvailableSize]);
 
   useEffect(() => {
-    const onScroll = () => setShowStickyBar(window.scrollY > 520);
+    const onScroll = () => setShowStickyBar(window.scrollY > 560);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -64,7 +88,10 @@ export function ProductDetailPage() {
     return (
       <PageTransition>
         <section className="section surface-ivory">
-          <div className="container-narrow" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '1.5rem', alignItems: 'center' }}>
+          <div
+            className="container-narrow"
+            style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '1.5rem', alignItems: 'center' }}
+          >
             <p className="eyebrow eyebrow--plain eyebrow--dark">Archive Notice</p>
             <h1 className="heading-xl">Creation Not Found</h1>
             <Link to="/collections" className="btn btn-primary">
@@ -77,10 +104,24 @@ export function ProductDetailPage() {
   }
 
   const isClothing = creation.department === 'clothing';
+  const showSizeSelector = variants.length > 0;
   const saved = isSaved(creation.id);
-  const detailImageIdx = creation.images.findIndex((img) => img.isDetail);
   const collectionTitle =
     creation.collection.charAt(0).toUpperCase() + creation.collection.slice(1);
+  const activeSize = showSizeSelector ? selectedSize : undefined;
+  const price = resolveProductPrice(creation, activeSize);
+  const stock = resolveProductStock(creation, activeSize);
+  const saleMode = getEffectiveSaleMode(creation);
+  const onlinePurchasable = isProductOnlinePurchasable(creation, activeSize);
+  const isCustomOrWholesale = saleMode === 'custom_made' || saleMode === 'wholesale';
+  const maxQty = stock.quantity !== null && stock.quantity > 0 ? Math.min(stock.quantity, 99) : 20;
+  const clampedQty = Math.min(Math.max(1, quantity), maxQty);
+  const lineTotalFormatted =
+    price.priceMinor !== null ? formatPriceMinor(price.priceMinor * clampedQty, price.currencyCode) : null;
+
+  const disabledSizes = variants
+    .filter((v) => typeof v.stockQuantity === 'number' && v.stockQuantity <= 0)
+    .map((v) => v.size);
 
   const lengthLabelMap: Record<string, string> = {
     short: 'Short length',
@@ -89,7 +130,7 @@ export function ProductDetailPage() {
     long: 'Long length',
   };
 
-  const conciseHighlights: string[] = isClothing
+  const highlights: string[] = isClothing
     ? [
         [
           creation.dressLength ? lengthLabelMap[creation.dressLength] : collectionTitle,
@@ -97,298 +138,410 @@ export function ProductDetailPage() {
         ]
           .filter(Boolean)
           .join(' · '),
-        creation.sizes.length > 0
-          ? `Sizes ${creation.sizes.join(' / ')} — Size Guide & fit guidance available`
+        variants.length > 0
+          ? `Available sizes: ${variants.map((v) => getDisplaySizeLabel(v.size)).join(', ')}`
           : 'Sizing guidance confirmed individually upon enquiry',
-        'Exact fabric, embroidery details & availability confirmed before ordering',
+        'Fabric, embroidery details & tailoring confirmed before dispatch',
       ]
     : [
         creation.components && creation.components.length > 0
           ? `Includes: ${creation.components.join(' · ')}`
           : `${collectionTitle} · ${creation.referenceCode}`,
         creation.colorSummary
-          ? `Palette / tone: ${creation.colorSummary}`
-          : 'Finish direction shared upon enquiry',
-        'Material, finish, weight & dimensions verified individually before ordering',
+          ? `Tone / finish: ${creation.colorSummary}`
+          : 'Finish direction confirmed upon enquiry',
+        'Material, finish, weight & dimensions verified before dispatch',
       ];
 
-  // Cross-category "Style It With" pairing (clothing pairs with jewellery/accessories, and vice versa!)
-  const pairedItems = CREATIONS.filter((item) =>
-    isClothing
-      ? item.department !== 'clothing' && item.featured
-      : item.department === 'clothing' && item.featured,
-  ).slice(0, 4);
+  const pairedItems = catalogItems
+    .filter((item) =>
+      isClothing
+        ? item.department !== 'clothing' && item.featured
+        : item.department === 'clothing' && item.featured,
+    )
+    .slice(0, 4);
 
   const whatsappMessage = buildWhatsAppProductMessage({
-    name: creation.name,
-    category: `${collectionTitle}${creation.division ? ` — ${creation.division === 'everyday' ? 'Regular Range' : 'Premium Range'}` : ''}`,
+    name: `${creation.name}${clampedQty > 1 ? ` (Qty: ${clampedQty})` : ''}`,
+    category: `${collectionTitle}${
+      creation.division
+        ? ` — ${creation.division === 'everyday' ? 'Regular Range' : 'Premium Range'}`
+        : ''
+    }${saleMode === 'wholesale' ? ' · Wholesale' : saleMode === 'custom_made' ? ' · Custom Made' : ''}`,
     referenceCode: creation.referenceCode,
     url: getAbsoluteProductUrl(creation.slug),
-    size: isClothing ? selectedSize : undefined,
+    size: activeSize ? getDisplaySizeLabel(activeSize) : undefined,
     colorSummary: creation.colorSummary,
   });
 
-  const accordionItems = isClothing
-    ? [
-        {
-          id: 'primary',
-          title: 'Craftsmanship & Embroidery',
-          content: `${creation.craftsmanshipNote} ${creation.embroideryStatus}`,
-        },
-        {
-          id: 'fabric',
-          title: 'Fabric & Colour Palette',
-          content: `Palette direction: ${creation.colorSummary}. Fabric specification: ${creation.fabricStatus}`,
-        },
-        {
-          id: 'care',
-          title: 'Care & Preservation Guidance',
-          content:
-            'General guidance for embroidered Indian occasion wear: professional dry cleaning is recommended once final fabric is confirmed. Store folded in breathable cotton or muslin away from direct sunlight, moisture, and perfume sprays.',
-        },
-        {
-          id: 'availability',
-          title: 'Availability & Transparency',
-          content: creation.availabilityStatus,
-        },
-      ]
-    : [
-        {
-          id: 'primary',
-          title: 'Material, Finish & Stone Details',
-          content: `Material: ${creation.materialStatus || 'Confirmed upon enquiry.'} Finish: ${creation.finishStatus || 'Confirmed upon enquiry.'} Stones: ${creation.stoneDetailsStatus || 'Confirmed upon enquiry.'}`,
-        },
-        {
-          id: 'dimensions',
-          title: 'Dimensions, Weight & Components',
-          content: `Included components: ${creation.components?.join(', ') || collectionTitle}. Dimensions: ${creation.dimensionsStatus || 'Confirmed upon enquiry.'} Weight: ${creation.weightStatus || 'Confirmed upon enquiry.'}`,
-        },
-        {
-          id: 'care',
-          title: 'Care Instructions',
-          content:
-            creation.careInstructions ||
-            'Store dry inside a soft lined pouch away from perfume, hairspray, and moisture.',
-        },
-        {
-          id: 'availability',
-          title: 'Availability & Verification',
-          content: creation.availabilityStatus,
-        },
-      ];
+  const accordionItems = [
+    {
+      id: 'description',
+      title: 'Description & Highlights',
+      body: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <p className="accordion-content" style={{ paddingBottom: 0 }}>
+            {creation.description}
+          </p>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            {highlights.map((point) => (
+              <li
+                key={point}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: 'var(--text-xs)', color: 'var(--espresso-soft)' }}
+              >
+                <Check size={13} strokeWidth={1.8} style={{ color: 'var(--champagne)', marginTop: 2, flexShrink: 0 }} />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+          {creation.occasions.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', paddingTop: '0.2rem' }}>
+              {creation.occasions.map((occ) => (
+                <Link
+                  key={occ}
+                  to={`/collections?occasion=${occ}`}
+                  className="filter-chip"
+                  style={{ minHeight: 24, fontSize: '0.58rem' }}
+                >
+                  {occ.replace('-', ' ')}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'details',
+      title: isClothing ? 'Craftsmanship & Fabric' : 'Material, Finish & Dimensions',
+      body: (
+        <p className="accordion-content">
+          {isClothing
+            ? `${creation.craftsmanshipNote} ${creation.embroideryStatus} Fabric: ${creation.fabricStatus}`
+            : `Material: ${creation.materialStatus || 'Confirmed upon enquiry.'} Finish: ${creation.finishStatus || 'Confirmed upon enquiry.'} Stones: ${creation.stoneDetailsStatus || 'Confirmed upon enquiry.'} Dimensions: ${creation.dimensionsStatus || 'Confirmed upon enquiry.'} Weight: ${creation.weightStatus || 'Confirmed upon enquiry.'}`}
+        </p>
+      ),
+    },
+    {
+      id: 'care',
+      title: 'Care & Preservation',
+      body: (
+        <p className="accordion-content">
+          {creation.careInstructions ||
+            'Professional dry cleaning is recommended for embroidered occasion wear once final fabric is confirmed. Store folded in breathable cotton or muslin away from direct sunlight, moisture, and perfume sprays.'}
+        </p>
+      ),
+    },
+    {
+      id: 'shipping',
+      title: 'Shipping, Stock & Transparency',
+      body: (
+        <p className="accordion-content">
+          {creation.availabilityStatus} Delivery timelines and shipping costs depend on tailoring
+          requirements and destination and are confirmed personally before dispatch.{' '}
+          <Link to="/shipping-and-returns" style={{ color: 'var(--wine)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+            Shipping &amp; Returns
+          </Link>
+        </p>
+      ),
+    },
+    {
+      id: 'custom',
+      title: 'Custom Orders & Wholesale',
+      body: (
+        <p className="accordion-content">
+          Need custom sizing, bespoke colour/embroidery adjustments, or wholesale quantities?
+          Reach our atelier directly on WhatsApp or use the{' '}
+          <a href="#product-enquiry-section" style={{ color: 'var(--wine)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+            Enquiry Form
+          </a>{' '}
+          below for dedicated consultation.
+        </p>
+      ),
+    },
+  ];
+
+  const handleSizeSelect = (nextSize: GarmentSize) => {
+    setSelectedSize(nextSize);
+    setQuantity(1);
+  };
+
+  const handleAddToCart = () => {
+    if (stock.kind === 'out_of_stock') return;
+    addBagItem(
+      creation.id,
+      activeSize,
+      clampedQty,
+      stock.quantity !== null ? stock.quantity : undefined,
+    );
+    setBagOpen(true);
+  };
+
+  const handleBuyNow = () => {
+    if (stock.kind === 'out_of_stock') return;
+    addBagItem(
+      creation.id,
+      activeSize,
+      clampedQty,
+      stock.quantity !== null ? stock.quantity : undefined,
+    );
+    setBagOpen(false);
+    navigate('/checkout');
+  };
+
+  const stockDotColor =
+    stock.kind === 'in_stock'
+      ? 'var(--success)'
+      : stock.kind === 'low_stock'
+        ? 'var(--wine)'
+        : stock.kind === 'out_of_stock'
+          ? 'var(--error)'
+          : 'var(--champagne)';
 
   return (
     <PageTransition>
-      {/* Breadcrumb (single global Back button renders right above via Layout) */}
+      {/* Minimal Breadcrumb */}
       <div className="surface-cream" style={{ borderBottom: '1px solid var(--cream-deep)' }}>
-        <div className="container" style={{ paddingBlock: '0.65rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-          <span className="caption-meta" style={{ fontSize: '0.66rem', color: 'var(--umber)' }}>
-            {collectionTitle}
-          </span>
-
-          <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-xs)', color: 'var(--umber)' }}>
+        <div
+          className="container"
+          style={{
+            paddingBlock: '0.6rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <nav
+            aria-label="Breadcrumb"
+            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-xs)', color: 'var(--umber)' }}
+          >
             <Link to="/">Home</Link>
             <ChevronRight size={12} />
-            <Link to={creation.department === 'jewellery' ? '/jewellery' : creation.department === 'accessories' ? '/accessories' : '/collections'}>
-              {creation.department}
+            <Link
+              to={
+                creation.department === 'jewellery'
+                  ? '/jewellery'
+                  : creation.department === 'accessories'
+                    ? '/accessories'
+                    : '/collections'
+              }
+            >
+              {collectionTitle}
             </Link>
             <ChevronRight size={12} />
             <span style={{ color: 'var(--espresso)' }}>{creation.referenceCode}</span>
           </nav>
+          <span className="caption-meta" style={{ fontSize: '0.6rem', color: 'var(--umber)' }}>
+            {creation.division === 'everyday'
+              ? 'Regular Range'
+              : creation.division === 'signature'
+                ? 'Premium Range'
+                : creation.department}
+          </span>
         </div>
       </div>
 
-      {/* Main PDP */}
+      {/* Main Minimal Luxury PDP */}
       <section className="section-compact surface-ivory">
         <div className="container">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: 'clamp(2rem, 5vw, 4.25rem)', alignItems: 'start' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))',
+              gap: 'clamp(1.75rem, 5vw, 4rem)',
+              alignItems: 'start',
+            }}
+          >
+            {/* Left: Gallery */}
             <ProductImageGallery
               images={creation.images}
               productName={creation.name}
-              badgeLabel={creation.badgeLabel || 'Placeholder Preview'}
+              badgeLabel={creation.badgeLabel}
               controlledIndex={galleryIndex}
               onIndexChange={setGalleryIndex}
             />
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* Right: Focused Purchase Column */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', maxWidth: '520px' }}>
+              {/* Title + Save */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-                    <span className="eyebrow eyebrow--dark">
-                      {creation.department === 'jewellery' && creation.division === 'signature'
-                        ? 'Premium Jewellery'
-                        : creation.department === 'jewellery' && creation.division === 'everyday'
-                          ? 'Regular Jewellery'
-                          : creation.division === 'everyday'
-                            ? 'Regular Range'
-                            : creation.division === 'signature'
-                              ? 'Premium Range'
-                              : creation.department}
-                    </span>
-                    <span className="caption-meta" style={{ fontSize: '0.7rem' }}>
-                      {creation.referenceCode}
-                    </span>
-                  </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                  <span className="caption-meta" style={{ fontSize: '0.66rem', color: 'var(--champagne)', letterSpacing: '0.12em' }}>
+                    {creation.referenceCode}
+                  </span>
                   <button
                     type="button"
                     onClick={() => toggleSaved(creation.id)}
                     aria-pressed={saved}
                     className={`filter-chip ${saved ? 'filter-chip--active' : ''}`}
+                    style={{ minHeight: 30 }}
                   >
                     <Heart size={13} fill={saved ? 'currentColor' : 'none'} />
                     <span>{saved ? 'Saved' : 'Save'}</span>
                   </button>
                 </div>
 
-                <h1 className="heading-xl">{creation.name}</h1>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1.25rem', alignItems: 'center' }}>
-                  <p className="caption-meta" style={{ color: 'var(--wine)' }}>{creation.priceStatus}</p>
-                  <span className="filter-chip" style={{ pointerEvents: 'none', minHeight: 24, paddingBlock: '0.15rem' }}>
-                    {PRICE_TIER_LABELS[creation.priceTier]}
-                  </span>
-                </div>
+                <h1 className="heading-xl" style={{ lineHeight: 1.12 }}>
+                  {creation.name}
+                </h1>
               </div>
 
-              {creation.components && creation.components.length > 0 && (
-                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--espresso-soft)', backgroundColor: 'var(--cream)', padding: '0.55rem 0.85rem', borderLeft: '2px solid var(--champagne)' }}>
-                  <strong>Contains:</strong> {creation.components.join(' · ')}
-                </p>
-              )}
-
-              <div className="preview-notice-bar" style={{ padding: '0.8rem 1rem' }}>
-                <Info size={16} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2, color: 'var(--champagne)' }} />
-                <p style={{ fontSize: 'var(--text-xs)' }}>
-                  {isClothing
-                    ? 'Editorial placeholder preview — exact fabric, embroidery method, availability, and pricing are confirmed on enquiry.'
-                    : 'Archive placeholder — material, plating/finish, stones, dimensions, and weight are verified upon enquiry (no unverified gold, silver, or diamond claims).'}
-                </p>
-              </div>
-
-              <p className="prose-body">{creation.description}</p>
-
-              {/* 3 Concise Product Highlights (strictly from verified / existing metadata) */}
-              <ul
-                aria-label="Key product highlights"
+              {/* Prominent Price + Stock Status */}
+              <div
                 style={{
-                  listStyle: 'none',
-                  padding: 0,
-                  margin: 0,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.45rem',
+                  gap: '0.35rem',
+                  paddingBottom: '0.9rem',
+                  borderBottom: '1px solid var(--cream-deep)',
                 }}
               >
-                {conciseHighlights.map((point) => (
-                  <li
-                    key={point}
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <span
                     style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '0.55rem',
-                      fontSize: 'var(--text-xs)',
-                      color: 'var(--espresso-soft)',
-                      lineHeight: 1.5,
+                      fontFamily: price.formatted ? 'var(--font-sans)' : 'var(--font-serif)',
+                      fontSize: price.formatted ? 'clamp(1.35rem, 2.5vw, 1.65rem)' : '1.25rem',
+                      fontWeight: 600,
+                      color: price.formatted ? 'var(--espresso)' : 'var(--wine)',
+                      letterSpacing: price.formatted ? '0.01em' : '0.02em',
                     }}
                   >
-                    <Check
-                      size={13}
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                      style={{ color: 'var(--champagne)', marginTop: '0.2rem', flexShrink: 0 }}
-                    />
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Occasion Tags */}
-              {creation.occasions.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-                  <span className="caption-meta" style={{ fontSize: '0.62rem', marginRight: '0.25rem' }}>
-                    Occasions:
+                    {price.label}
                   </span>
-                  {creation.occasions.map((occ) => (
-                    <Link
-                      key={occ}
-                      to={`/collections?occasion=${occ}`}
-                      className="filter-chip"
-                      style={{ minHeight: 26, fontSize: '0.6rem' }}
-                    >
-                      {occ.replace('-', ' ')}
-                    </Link>
-                  ))}
-                </div>
-              )}
-
-              {/* Embroidery / Detail Close-Up Jump Strip */}
-              {isClothing && detailImageIdx >= 0 && (
-                <button
-                  type="button"
-                  onClick={() => setGalleryIndex(detailImageIdx)}
-                  className="touch-zoom-trigger"
-                  style={{ display: 'grid', gridTemplateColumns: '60px 1fr auto', alignItems: 'center', gap: '0.85rem', padding: '0.55rem 0.85rem 0.55rem 0.55rem', backgroundColor: 'var(--cream)', border: '1px solid var(--cream-deep)', textAlign: 'left' }}
-                >
-                  <div className="touch-zoom-frame" style={{ width: 60, aspectRatio: '1 / 1' }}>
-                    <img src={creation.images[detailImageIdx].src} alt="" className="frame-cover-img frame-cover-img--center touch-zoom-img" />
-                  </div>
-                  <div>
-                    <p style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.64rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--wine)', fontWeight: 500 }}>
-                      <Sparkles size={12} /> <span>Embroidery &amp; Fabric Close-Up</span>
-                    </p>
-                    <p style={{ fontSize: '0.76rem', color: 'var(--espresso-soft)', marginTop: '0.1rem' }}>
-                      {creation.images[detailImageIdx].caption}
-                    </p>
-                  </div>
-                  <ChevronRight size={16} style={{ color: 'var(--umber)' }} />
-                </button>
-              )}
-
-              {/* Clothing-only Size Selector + Size Guide */}
-              {isClothing && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                    <span className="field-label">
-                      Preferred Size: <strong style={{ color: 'var(--espresso)' }}>{selectedSize}</strong>
+                  {price.formatted && (
+                    <span className="caption-meta" style={{ fontSize: '0.62rem', color: 'var(--umber)' }}>
+                      {price.isDemoPrice
+                        ? 'Temporary demo price · Editable in Admin · Online payment only'
+                        : 'Online payment only · No Cash on Delivery'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setSizeGuideOpen(true)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: 'var(--text-xs)', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--wine)', textDecoration: 'underline', textUnderlineOffset: '4px', minHeight: 36 }}
-                    >
-                      <Ruler size={14} strokeWidth={1.5} /> <span>Size Guide</span>
-                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: '999px',
+                      backgroundColor: stockDotColor,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 500,
+                      color:
+                        stock.kind === 'out_of_stock'
+                          ? 'var(--error)'
+                          : stock.kind === 'in_stock'
+                            ? 'var(--success)'
+                            : 'var(--umber)',
+                    }}
+                  >
+                    {stock.label}
+                  </span>
+                </div>
+              </div>
+
+              {/* Concise 1-sentence note */}
+              <p className="prose-body" style={{ fontSize: 'var(--text-sm)', lineHeight: 1.6, margin: 0 }}>
+                {creation.shortNote}
+              </p>
+
+              {/* Size Selector (XS–5XL, Saree Free Size / Blouse, Jewellery / Accessories) */}
+              {showSizeSelector && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                    <span className="field-label" style={{ fontSize: '0.7rem' }}>
+                      {creation.collection === 'sarees' ? 'Drape / Blouse Option:' : 'Size:'}{' '}
+                      <strong style={{ color: 'var(--espresso)' }}>
+                        {getDisplaySizeLabel(selectedSize)}
+                      </strong>
+                    </span>
+                    {isClothing && (
+                      <button
+                        type="button"
+                        onClick={() => setSizeGuideOpen(true)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          fontSize: '0.68rem',
+                          letterSpacing: '0.1em',
+                          textTransform: 'uppercase',
+                          color: 'var(--wine)',
+                          textDecoration: 'underline',
+                          textUnderlineOffset: '3px',
+                          minHeight: 32,
+                        }}
+                      >
+                        <Ruler size={13} strokeWidth={1.5} /> <span>Size Guide</span>
+                      </button>
+                    )}
                   </div>
 
-                  <div role="radiogroup" aria-label="Select preferred size" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.6rem' }}>
-                    {creation.sizes.map((size) => {
-                      const isActive = selectedSize === size;
+                  <div
+                    role="radiogroup"
+                    aria-label="Select size"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns:
+                        creation.collection === 'sarees'
+                          ? 'repeat(auto-fill, minmax(105px, 1fr))'
+                          : 'repeat(auto-fill, minmax(56px, 1fr))',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    {variants.map((variant) => {
+                      const isActive = selectedSize === variant.size;
+                      const outOfStock =
+                        typeof variant.stockQuantity === 'number' && variant.stockQuantity <= 0;
+                      const label = getDisplaySizeLabel(variant.size);
                       return (
                         <motion.button
-                          key={size}
+                          key={variant.size}
                           type="button"
                           role="radio"
                           aria-checked={isActive}
-                          onClick={() => setSelectedSize(size)}
-                          whileTap={SQUASH_STRETCH_TAP}
+                          aria-disabled={outOfStock}
+                          disabled={outOfStock}
+                          onClick={() => handleSizeSelect(variant.size)}
+                          whileTap={outOfStock ? undefined : SQUASH_STRETCH_TAP}
                           transition={SPRING_SNAPPY}
                           style={{
-                            minHeight: 48,
-                            border: isActive ? '1.5px solid var(--espresso)' : '1px solid var(--stone)',
+                            minHeight: 44,
+                            paddingInline: '0.4rem',
+                            border: isActive
+                              ? '1.5px solid var(--espresso)'
+                              : '1px solid var(--stone)',
                             backgroundColor: isActive ? 'var(--espresso)' : 'transparent',
-                            color: isActive ? 'var(--ivory)' : 'var(--espresso)',
-                            fontSize: 'var(--text-xs)',
-                            fontWeight: 500,
-                            letterSpacing: '0.14em',
-                            textTransform: 'uppercase',
+                            color: isActive
+                              ? 'var(--ivory)'
+                              : outOfStock
+                                ? 'var(--stone)'
+                                : 'var(--espresso)',
+                            textDecoration: outOfStock ? 'line-through' : 'none',
+                            opacity: outOfStock ? 0.55 : 1,
+                            cursor: outOfStock ? 'not-allowed' : 'pointer',
+                            fontSize: '0.72rem',
+                            fontWeight: isActive ? 600 : 500,
+                            letterSpacing: '0.08em',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '0.45rem',
+                            gap: '0.2rem',
                           }}
                         >
-                          <span>{size}</span>
-                          {isActive && <ConfirmationBloom><Check size={14} strokeWidth={2} /></ConfirmationBloom>}
+                          <span>{label}</span>
+                          {isActive && !outOfStock && (
+                            <ConfirmationBloom>
+                              <Check size={11} strokeWidth={2.2} />
+                            </ConfirmationBloom>
+                          )}
                         </motion.button>
                       );
                     })}
@@ -396,124 +549,166 @@ export function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Primary CTAs */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    addBagItem(creation.id, isClothing ? selectedSize : undefined);
-                    setBagOpen(true);
-                  }}
-                  className="btn btn-primary"
-                  style={{ width: '100%' }}
-                >
-                  <ShoppingBag size={15} strokeWidth={1.6} />
-                  <span>
-                    {isInBag(creation.id)
-                      ? 'In Enquiry Bag — View Bag'
-                      : isClothing
-                        ? `Add to Enquiry Bag (${selectedSize})`
-                        : 'Add to Enquiry Bag'}
-                  </span>
-                </button>
+              {/* Quantity Selector + Live Subtotal */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <span className="field-label" style={{ fontSize: '0.7rem' }}>Qty</span>
+                  <div
+                    role="group"
+                    aria-label="Quantity"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      border: '1px solid var(--stone)',
+                      backgroundColor: 'var(--ivory-elevated)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-label="Decrease quantity"
+                      disabled={clampedQty <= 1 || stock.kind === 'out_of_stock'}
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--espresso)',
+                        opacity: clampedQty <= 1 || stock.kind === 'out_of_stock' ? 0.4 : 1,
+                      }}
+                    >
+                      <Minus size={14} strokeWidth={1.6} />
+                    </button>
+                    <span
+                      aria-live="polite"
+                      style={{
+                        minWidth: 34,
+                        textAlign: 'center',
+                        fontSize: '0.86rem',
+                        fontWeight: 500,
+                        color: 'var(--espresso)',
+                      }}
+                    >
+                      {clampedQty}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      disabled={clampedQty >= maxQty || stock.kind === 'out_of_stock'}
+                      onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--espresso)',
+                        opacity: clampedQty >= maxQty || stock.kind === 'out_of_stock' ? 0.4 : 1,
+                      }}
+                    >
+                      <Plus size={14} strokeWidth={1.6} />
+                    </button>
+                  </div>
+                </div>
+
+                {lineTotalFormatted && (
+                  <p style={{ fontSize: 'var(--text-sm)', color: 'var(--espresso)', fontWeight: 500, margin: 0 }}>
+                    Total: <strong>{lineTotalFormatted}</strong>
+                  </p>
+                )}
+              </div>
+
+              {/* Primary Purchase & WhatsApp Actions */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {!isCustomOrWholesale && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '0.55rem' }}>
+                    <button
+                      type="button"
+                      disabled={stock.kind === 'out_of_stock'}
+                      onClick={handleAddToCart}
+                      className="btn btn-primary"
+                      style={{
+                        width: '100%',
+                        opacity: stock.kind === 'out_of_stock' ? 0.5 : 1,
+                        cursor: stock.kind === 'out_of_stock' ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      <ShoppingBag size={15} strokeWidth={1.6} />
+                      <span>
+                        {stock.kind === 'out_of_stock'
+                          ? 'Out of Stock'
+                          : price.formatted
+                            ? 'Add to Cart'
+                            : 'Add to Bag'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={stock.kind === 'out_of_stock'}
+                      onClick={handleBuyNow}
+                      className="btn btn-outline"
+                      style={{
+                        width: '100%',
+                        borderColor: 'var(--espresso)',
+                        opacity: stock.kind === 'out_of_stock' ? 0.5 : 1,
+                        cursor: stock.kind === 'out_of_stock' ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      <Zap size={14} strokeWidth={1.6} />
+                      <span>{onlinePurchasable ? 'Buy Now' : 'Buy Now'}</span>
+                    </button>
+                  </div>
+                )}
+
                 <WhatsAppEnquiryButton
                   message={whatsappMessage}
-                  label={isClothing ? `Enquire on WhatsApp (${selectedSize})` : 'Enquire on WhatsApp'}
-                  variant="whatsapp"
+                  label={
+                    saleMode === 'wholesale'
+                      ? 'Wholesale Enquiry on WhatsApp'
+                      : saleMode === 'custom_made'
+                        ? 'Custom Order Enquiry on WhatsApp'
+                        : isClothing
+                          ? `WhatsApp Enquiry (${getDisplaySizeLabel(selectedSize)})`
+                          : 'WhatsApp Enquiry'
+                  }
+                  variant={isCustomOrWholesale ? 'whatsapp' : 'outline'}
                   fullWidth
                   subjectTitle={creation.name}
                 />
-                <a href="#product-enquiry-section" className="btn btn-outline" style={{ width: '100%' }}>
-                  {isClothing ? `Send Enquiry Form (${selectedSize})` : 'Send Enquiry Form'}
-                </a>
               </div>
 
-              {/* Subtle Heritage & Service Trust Strip (no invented badges, ratings, or guarantees) */}
+              {/* Compact Trust Line */}
               <div
                 aria-label="Boutique assurances"
-                className="pdp-trust-strip"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-                  gap: '0.75rem 1rem',
-                  padding: '0.95rem 1.05rem',
-                  backgroundColor: 'var(--cream)',
-                  border: '1px solid var(--cream-deep)',
-                }}
-              >
-                {[
-                  { icon: Sparkles, title: 'A Legacy Since 1986', note: 'Heritage fashion house' },
-                  { icon: ShieldCheck, title: 'Verified Specs First', note: 'Confirmed before ordering' },
-                  { icon: MessageCircle, title: 'Personal Consultation', note: 'No upfront online payment' },
-                  { icon: Globe, title: 'International Enquiries', note: 'IN · UK · US · CA · AU' },
-                ].map(({ icon: Icon, title, note }) => (
-                  <div
-                    key={title}
-                    style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', minWidth: 0 }}
-                  >
-                    <Icon
-                      size={15}
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                      style={{ color: 'var(--champagne)', marginTop: '0.15rem', flexShrink: 0 }}
-                    />
-                    <div style={{ minWidth: 0 }}>
-                      <p
-                        style={{
-                          fontSize: '0.66rem',
-                          fontWeight: 500,
-                          letterSpacing: '0.1em',
-                          textTransform: 'uppercase',
-                          color: 'var(--espresso)',
-                          lineHeight: 1.3,
-                        }}
-                      >
-                        {title}
-                      </p>
-                      <p style={{ fontSize: '0.68rem', color: 'var(--umber)', lineHeight: 1.35 }}>
-                        {note}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Honest Shipping & Delivery Note (no fixed dates or invented fees) */}
-              <div
                 style={{
                   display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '0.6rem',
-                  fontSize: '0.74rem',
-                  color: 'var(--espresso-soft)',
-                  lineHeight: 1.55,
-                  paddingInline: '0.15rem',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem 1.15rem',
+                  fontSize: '0.68rem',
+                  color: 'var(--umber)',
+                  paddingTop: '0.2rem',
                 }}
               >
-                <Truck
-                  size={15}
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                  style={{ color: 'var(--champagne)', marginTop: '0.18rem', flexShrink: 0 }}
-                />
-                <p style={{ margin: 0 }}>
-                  Delivery timelines and shipping costs depend on tailoring requirements and
-                  destination and are confirmed personally during your enquiry.{' '}
-                  <Link
-                    to="/shipping-and-returns"
-                    style={{
-                      color: 'var(--wine)',
-                      textDecoration: 'underline',
-                      textUnderlineOffset: '3px',
-                    }}
-                  >
-                    Shipping &amp; Returns
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Sparkles size={12} style={{ color: 'var(--champagne)' }} /> Legacy Since 1986
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <ShieldCheck size={12} style={{ color: 'var(--champagne)' }} /> Specs Verified First
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Truck size={12} style={{ color: 'var(--champagne)' }} />{' '}
+                  <Link to="/shipping-and-returns" style={{ textDecoration: 'underline', textUnderlineOffset: '2px' }}>
+                    Returns &amp; Exchanges
                   </Link>
-                </p>
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Globe size={12} style={{ color: 'var(--champagne)' }} /> IN · UK · US · CA · AU
+                </span>
               </div>
 
-              {/* Specification & Care Accordion */}
-              <div style={{ borderTop: '1px solid var(--cream-deep)' }}>
+              {/* Expandable Secondary Details (keeps hero clean while preserving all info) */}
+              <div style={{ borderTop: '1px solid var(--cream-deep)', marginTop: '0.35rem' }}>
                 {accordionItems.map((row) => {
                   const isOpen = openSection === row.id;
                   return (
@@ -527,7 +722,7 @@ export function ProductDetailPage() {
                         <span>{row.title}</span>
                         <motion.span
                           animate={{ rotate: isOpen ? 180 : 0 }}
-                          transition={{ duration: 0.25, ease: EASE_SILK }}
+                          transition={{ duration: 0.24, ease: EASE_SILK }}
                           style={{ display: 'inline-flex', color: 'var(--umber)' }}
                         >
                           <ChevronDown size={16} strokeWidth={1.5} />
@@ -539,10 +734,10 @@ export function ProductDetailPage() {
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.28, ease: EASE_SILK }}
+                            transition={{ duration: 0.26, ease: EASE_SILK }}
                             style={{ overflow: 'hidden' }}
                           >
-                            <p className="accordion-content">{row.content}</p>
+                            <div style={{ paddingBottom: '1rem' }}>{row.body}</div>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -555,24 +750,24 @@ export function ProductDetailPage() {
         </div>
       </section>
 
-      {/* Enquiry Form Section */}
+      {/* Enquiry Form (Custom / Wholesale / General Consultation) */}
       <section id="product-enquiry-section" className="section surface-cream">
         <div className="container-narrow">
-          <div style={{ marginBottom: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <p className="eyebrow eyebrow--dark">Personal Consultation</p>
+          <div style={{ marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <p className="eyebrow eyebrow--dark">Custom, Wholesale &amp; Consultation</p>
             <h2 className="heading-lg">Enquire About {creation.name}</h2>
           </div>
           <EnquiryForm
             productName={creation.name}
-            preferredSize={isClothing ? selectedSize : ''}
+            preferredSize={activeSize ? getDisplaySizeLabel(activeSize) : ''}
             department={creation.department}
-            defaultInterest="Specific Creation Preview"
+            defaultInterest={saleMode === 'wholesale' ? 'Wholesale Enquiry' : 'Specific Creation Preview'}
             compact
           />
         </div>
       </section>
 
-      {/* Cross-Category Pairing ("Style It With") */}
+      {/* Cross-Category Pairing */}
       {pairedItems.length > 0 && (
         <section className="section surface-ivory" style={{ paddingBottom: 'clamp(4rem, 6vw, 5rem)' }}>
           <div className="container">
@@ -600,12 +795,14 @@ export function ProductDetailPage() {
           open={sizeGuideOpen}
           onClose={() => setSizeGuideOpen(false)}
           selectedSize={selectedSize}
-          onSelectSize={setSelectedSize}
+          availableSizes={variants.map((v) => v.size)}
+          disabledSizes={disabledSizes}
+          onSelectSize={handleSizeSelect}
           collection={collectionTitle}
         />
       )}
 
-      {/* Sticky Mobile Bottom Enquiry Bar */}
+      {/* Sticky Mobile Bottom Bar */}
       <AnimatePresence>
         {showStickyBar && (
           <motion.div
@@ -614,21 +811,47 @@ export function ProductDetailPage() {
             exit={{ y: '100%' }}
             transition={{ duration: 0.28, ease: EASE_SILK }}
             className="mobile-sticky-enquiry"
-            aria-label="Quick enquiry actions"
+            aria-label="Quick purchase actions"
           >
             <div style={{ minWidth: 0, flex: 1 }}>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: '0.92rem', color: 'var(--espresso)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <p
+                style={{
+                  fontFamily: 'var(--font-serif)',
+                  fontSize: '0.92rem',
+                  color: 'var(--espresso)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {creation.name}
               </p>
-              <p style={{ fontSize: '0.62rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--umber)' }}>
-                {isClothing ? `Size: ${selectedSize}` : collectionTitle}
+              <p style={{ fontSize: '0.66rem', color: price.formatted ? 'var(--espresso)' : 'var(--wine)', fontWeight: 500 }}>
+                {price.label}
+                {activeSize ? ` · ${getDisplaySizeLabel(activeSize)}` : ''}
               </p>
             </div>
             <div style={{ display: 'inline-flex', gap: '0.45rem', flexShrink: 0 }}>
-              <WhatsAppEnquiryButton message={whatsappMessage} label="WhatsApp" variant="card" subjectTitle={creation.name} />
-              <a href="#product-enquiry-section" className="btn btn-primary" style={{ minHeight: 38, padding: '0.45rem 0.9rem', fontSize: '0.64rem' }}>
-                Enquire
-              </a>
+              {isCustomOrWholesale ? (
+                <WhatsAppEnquiryButton
+                  message={whatsappMessage}
+                  label="WhatsApp"
+                  variant="card"
+                  subjectTitle={creation.name}
+                />
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={stock.kind === 'out_of_stock'}
+                    onClick={handleAddToCart}
+                    className="btn btn-primary"
+                    style={{ minHeight: 38, padding: '0.45rem 0.9rem', fontSize: '0.64rem' }}
+                  >
+                    {price.formatted ? 'Add to Cart' : 'Add to Bag'}
+                  </button>
+                </>
+              )}
             </div>
           </motion.div>
         )}

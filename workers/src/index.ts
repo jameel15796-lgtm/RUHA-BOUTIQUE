@@ -2,7 +2,7 @@ import { jsonResponse, type WorkerEnv } from './types';
 import { isOriginAllowed, resolveCorsHeaders } from './middleware/cors';
 import { enforceRateLimit } from './middleware/rateLimit';
 import { verifyAppCheckToken, verifyTurnstileToken } from './middleware/botCheck';
-import { isProfileAdmin, verifyBearerJwt } from './middleware/auth';
+import { getAdminAccessProfile, hasPermission, verifyBearerJwt } from './middleware/auth';
 import { supabaseAdminRequest, writeAuditLog } from './lib/supabase';
 import { sendResendEmail } from './lib/resend';
 import {
@@ -242,13 +242,22 @@ export default {
     if (url.pathname === '/v1/admin/media/upload' && request.method === 'POST') {
       const identity = await verifyBearerJwt(request, env);
       if (!identity) return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);
-      if (!(await isProfileAdmin(identity.sub, env))) {
-        return jsonResponse({ error: 'Admin access required.' }, 403, corsHeaders);
+      const accessProfile = await getAdminAccessProfile(identity.sub, env);
+      if (!hasPermission(accessProfile, 'products')) {
+        return jsonResponse({ error: 'Admin or products staff permission required.' }, 403, corsHeaders);
       }
 
       const contentType = (request.headers.get('Content-Type') ?? '').split(';')[0].trim();
       const productId = url.searchParams.get('productId') ?? '';
       const visibility = url.searchParams.get('visibility') === 'private' ? 'private' : 'public';
+      const altText = (url.searchParams.get('altText') ?? '').trim().slice(0, 200);
+      const caption = (url.searchParams.get('caption') ?? '').trim().slice(0, 240);
+      const isDetail = url.searchParams.get('isDetail') === 'true';
+      const rawSortOrder = url.searchParams.get('sortOrder');
+      const sortOrder =
+        rawSortOrder !== null && Number.isFinite(Number(rawSortOrder))
+          ? Math.max(0, Math.floor(Number(rawSortOrder)))
+          : 0;
 
       if (!ALLOWED_MEDIA_TYPES[contentType]) {
         return jsonResponse({ error: 'Unsupported media MIME type.' }, 400, corsHeaders);
@@ -276,6 +285,19 @@ export default {
         );
       }
 
+      const productCheck = await supabaseAdminRequest(
+        env,
+        `/rest/v1/products?id=eq.${encodeURIComponent(productId.toLowerCase())}&select=id&limit=1`,
+        { method: 'GET' },
+      );
+      if (!productCheck.ok) {
+        return jsonResponse({ error: 'Could not verify target product.' }, 502, corsHeaders);
+      }
+      const productRows = (await productCheck.json().catch(() => [])) as Array<{ id?: string }>;
+      if (!productRows[0]?.id) {
+        return jsonResponse({ error: 'Target product not found.' }, 404, corsHeaders);
+      }
+
       const key = buildSafeR2Key(productId, contentType);
       if (!key) {
         return jsonResponse({ error: 'Could not construct safe object key.' }, 400, corsHeaders);
@@ -296,12 +318,16 @@ export default {
 
       const dbRes = await supabaseAdminRequest(env, '/rest/v1/product_media', {
         method: 'POST',
-        headers: { Prefer: 'return=minimal' },
+        headers: { Prefer: 'return=representation' },
         body: JSON.stringify({
           product_id: productId.toLowerCase(),
           r2_object_key: key,
           content_type: contentType,
           byte_size: actualSize,
+          alt_text: altText,
+          caption,
+          is_detail: isDetail,
+          sort_order: sortOrder,
           visibility,
           uploaded_by: identity.sub,
         }),
@@ -316,19 +342,23 @@ export default {
         return jsonResponse({ error: 'Failed to save media record; upload rolled back.' }, 502, corsHeaders);
       }
 
+      const insertedRows = (await dbRes.json().catch(() => [])) as Array<{ id?: string }>;
+      const mediaId = insertedRows[0]?.id ?? null;
+
       ctx.waitUntil(
         writeAuditLog(env, {
           actorId: identity.sub,
           action: 'media.uploaded',
           entityType: 'product_media',
-          entityId: key,
-          metadata: { productId: productId.toLowerCase(), visibility, contentType, byteSize: actualSize },
+          entityId: mediaId ?? key,
+          metadata: { productId: productId.toLowerCase(), visibility, contentType, byteSize: actualSize, key },
         }),
       );
 
       return jsonResponse(
         {
           ok: true,
+          id: mediaId,
           key,
           byteSize: actualSize,
           visibility,
@@ -340,6 +370,64 @@ export default {
         201,
         corsHeaders,
       );
+    }
+
+    // -----------------------------------------------------------------------
+    // DELETE /v1/admin/media?id=<uuid> (Admin/products staff only; removes DB row + R2 object)
+    // -----------------------------------------------------------------------
+    if (url.pathname === '/v1/admin/media' && request.method === 'DELETE') {
+      const identity = await verifyBearerJwt(request, env);
+      if (!identity) return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);
+      const accessProfile = await getAdminAccessProfile(identity.sub, env);
+      if (!hasPermission(accessProfile, 'products')) {
+        return jsonResponse({ error: 'Admin or products staff permission required.' }, 403, corsHeaders);
+      }
+
+      const mediaId = url.searchParams.get('id') ?? '';
+      if (!isValidUuid(mediaId)) {
+        return jsonResponse({ error: 'Valid media UUID required.' }, 400, corsHeaders);
+      }
+
+      const findRes = await supabaseAdminRequest(
+        env,
+        `/rest/v1/product_media?id=eq.${encodeURIComponent(mediaId)}&select=id,r2_object_key,visibility,product_id&limit=1`,
+        { method: 'GET' },
+      );
+      if (!findRes.ok) {
+        return jsonResponse({ error: 'Failed to look up media record.' }, 502, corsHeaders);
+      }
+      const rows = (await findRes.json()) as Array<{
+        id: string;
+        r2_object_key: string;
+        visibility: 'public' | 'private';
+        product_id: string;
+      }>;
+      const media = rows[0];
+      if (!media) return jsonResponse({ error: 'Media record not found.' }, 404, corsHeaders);
+
+      const delRes = await supabaseAdminRequest(
+        env,
+        `/rest/v1/product_media?id=eq.${encodeURIComponent(mediaId)}`,
+        { method: 'DELETE' },
+      );
+      if (!delRes.ok) {
+        return jsonResponse({ error: 'Failed to delete media record.' }, 502, corsHeaders);
+      }
+
+      const bucket = getBucketForVisibility(env, media.visibility === 'private' ? 'private' : 'public');
+      await bucket.delete(media.r2_object_key).catch(() => {});
+
+      ctx.waitUntil(
+        writeAuditLog(env, {
+          actorId: identity.sub,
+          action: 'media.deleted',
+          entityType: 'product_media',
+          entityId: media.id,
+          metadata: { productId: media.product_id, key: media.r2_object_key },
+        }),
+      );
+
+      return jsonResponse({ ok: true, id: media.id }, 200, corsHeaders);
     }
 
     // -----------------------------------------------------------------------

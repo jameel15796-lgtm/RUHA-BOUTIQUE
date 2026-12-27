@@ -31,6 +31,8 @@ const INTEREST_OPTIONS = [
   'Jewellery Collection',
   'Fashion Accessories',
   'Bridal & Wedding Consultation',
+  'Custom-Made Order',
+  'Wholesale Enquiry',
   'General Boutique Enquiry',
   'Specific Creation Preview',
 ];

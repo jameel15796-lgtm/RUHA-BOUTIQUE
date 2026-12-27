@@ -1,6 +1,8 @@
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteConfigProvider } from './context/SiteConfigContext';
+import { AuthProvider } from './context/AuthContext';
+import { CatalogProvider } from './context/CatalogContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { EnquiryBagProvider } from './context/EnquiryBagContext';
 import { Layout } from './components/Layout';
@@ -9,6 +11,9 @@ import { CollectionsPage } from './pages/CollectionsPage';
 import { DressDepartmentPage } from './pages/DressDepartmentPage';
 import { JewelleryDepartmentPage } from './pages/JewelleryDepartmentPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { AccountPage } from './pages/AccountPage';
+import { AdminPage } from './pages/admin/AdminPage';
 import { OurStoryPage } from './pages/OurStoryPage';
 import { CraftsmanshipPage } from './pages/CraftsmanshipPage';
 import { JournalPage } from './pages/JournalPage';
@@ -33,6 +38,8 @@ function AnimatedRoutes() {
         <Route path="/accessories" element={<CollectionsPage presetDepartment="accessories" />} />
         <Route path="/occasions" element={<CollectionsPage presetOccasionsView />} />
         <Route path="/product/:slug" element={<ProductDetailPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/account" element={<AccountPage />} />
         <Route path="/our-story" element={<OurStoryPage />} />
         <Route path="/craftsmanship" element={<CraftsmanshipPage />} />
         <Route path="/journal" element={<JournalPage />} />
@@ -46,19 +53,32 @@ function AnimatedRoutes() {
   );
 }
 
+function StorefrontShell() {
+  return (
+    <Layout>
+      <AnimatedRoutes />
+    </Layout>
+  );
+}
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <SiteConfigProvider>
-        <WishlistProvider>
-          <EnquiryBagProvider>
-            <BrowserRouter>
-              <Layout>
-                <AnimatedRoutes />
-              </Layout>
-            </BrowserRouter>
-          </EnquiryBagProvider>
-        </WishlistProvider>
+        <AuthProvider>
+          <CatalogProvider>
+            <WishlistProvider>
+              <EnquiryBagProvider>
+                <BrowserRouter>
+                  <Routes>
+                    <Route path="/admin/*" element={<AdminPage />} />
+                    <Route path="*" element={<StorefrontShell />} />
+                  </Routes>
+                </BrowserRouter>
+              </EnquiryBagProvider>
+            </WishlistProvider>
+          </CatalogProvider>
+        </AuthProvider>
       </SiteConfigProvider>
     </MotionConfig>
   );

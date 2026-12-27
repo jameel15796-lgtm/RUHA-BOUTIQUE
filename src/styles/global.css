@@ -1831,8 +1831,8 @@ a {
   .catalog-sidebar {
     display: block;
     position: sticky;
-    top: 128px;
-    max-height: calc(100vh - 144px);
+    top: 172px;
+    max-height: calc(100vh - 188px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 0.45rem;
@@ -2905,9 +2905,15 @@ a {
 
 .product-card__carousel-actions {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr;
   gap: 0.4rem;
   align-items: stretch;
+}
+
+@media (min-width: 640px) {
+  .product-card__carousel-actions {
+    grid-template-columns: 1fr auto;
+  }
 }
 
 .card-bag-btn {
@@ -2915,8 +2921,9 @@ a {
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-  padding-inline: 0.65rem;
+  padding-inline: 0.6rem;
   min-height: 36px;
+  white-space: nowrap;
   border-radius: 4px;
   border: 1px solid var(--espresso);
   background-color: transparent;
@@ -3042,17 +3049,19 @@ a {
   display: block;
 }
 
-/* Consistent Reusable Inner-Page Back Navigation Bar */
+/* Consistent Reusable Inner-Page Back Navigation Bar (sticky inside header) */
 .back-nav-bar {
+  position: relative;
   background-color: var(--ivory);
+  border-top: 1px solid rgba(43, 29, 23, 0.06);
   border-bottom: 1px solid rgba(43, 29, 23, 0.08);
 }
 
 .back-nav-bar__inner {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding-block: 0.25rem;
+  min-height: 40px;
+  padding-block: 0.15rem;
 }
 
 .back-nav-btn {

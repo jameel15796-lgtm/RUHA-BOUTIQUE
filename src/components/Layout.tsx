@@ -569,6 +569,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           )}
         </AnimatePresence>
 
+        <BackNavigation />
         <ScrollProgressThread />
       </header>
 
@@ -714,7 +715,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
 
       <main id="main-content" style={{ flex: 1 }}>
-        <BackNavigation />
         {children}
       </main>
 

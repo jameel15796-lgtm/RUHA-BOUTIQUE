@@ -7,10 +7,13 @@ import {
 
 export { PREMIUM_JEWELLERY_SUBCATEGORIES, REGULAR_JEWELLERY_SUBCATEGORIES };
 
+import type { GarmentSize, ProductVariant, SaleMode } from '../types/commerce';
+export type { GarmentSize, ProductVariant, SaleMode };
+export { STANDARD_GARMENT_SIZES } from '../types/commerce';
+
 export type ProductDepartment = 'clothing' | 'jewellery' | 'accessories';
 export type ClothingDivision = 'everyday' | 'signature';
 export type CollectionSlug = 'suits' | 'lehengas' | 'sarees';
-export type GarmentSize = 'Small' | 'Medium' | 'Large';
 export type PriceTier = 'accessible' | 'elevated' | 'statement';
 export type DressLengthSlug = 'short' | 'knee-length' | 'midi' | 'long';
 
@@ -83,6 +86,15 @@ export interface CreationItem {
   priceStatus: string;
   badgeLabel: string;
   sizes: GarmentSize[];
+  // Live e-commerce fields (populated from Supabase / Admin Panel — never fabricated)
+  supabaseProductId?: string;
+  variants?: ProductVariant[];
+  priceMinor?: number | null;
+  currencyCode?: string;
+  stockQuantity?: number | null;
+  trackInventory?: boolean;
+  saleMode?: SaleMode;
+  wholesaleMinQty?: number;
   dressLength?: DressLengthSlug;
   // Jewellery / Accessories optional honest metadata
   materialStatus?: string;

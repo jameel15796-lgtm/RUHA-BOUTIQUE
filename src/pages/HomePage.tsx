@@ -26,6 +26,7 @@ import { HorizontalCarousel } from '../components/HorizontalCarousel';
 import { ProductCard } from '../components/ProductCard';
 import { WhatsAppEnquiryButton } from '../components/WhatsAppEnquiryButton';
 import { AtelierCraftVideo } from '../components/AtelierCraftVideo';
+import { fetchActiveHomepageBanners } from '../lib/supabaseCatalog';
 
 const SHOW_ATELIER_INSPIRATION_GALLERY = false;
 const SHOW_NEW_ARRIVALS = false;
@@ -176,10 +177,40 @@ export function HomePage() {
 
   const primaryOccasions = ['everyday', 'festive', 'wedding-guest', 'mehendi', 'sangeet', 'reception', 'bridal'];
 
+  const [heroSlides, setHeroSlides] = useState<HeroSlide[]>(HERO_SLIDES);
+
+  useEffect(() => {
+    let active = true;
+    fetchActiveHomepageBanners()
+      .then((rows) => {
+        if (!active || !rows || rows.length === 0) return;
+        setHeroSlides(
+          rows.map((b) => ({
+            id: b.id,
+            eyebrow: b.eyebrow || 'RUHA BOUTIQUE',
+            headline: b.title,
+            headlineItalic: '',
+            description: b.subtitle,
+            image: b.imageUrl,
+            imageAlt: b.title,
+            imagePosition: '50% 22%',
+            ctaLabel: b.ctaLabel || 'Explore Collection',
+            ctaTo: b.ctaLink || '/collections',
+            secondaryLabel: b.secondaryLabel || undefined,
+            secondaryTo: b.secondaryLink || undefined,
+          })),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <PageTransition>
       {/* 2. Hero Banner Carousel */}
-      <HeroCarousel slides={HERO_SLIDES} />
+      <HeroCarousel slides={heroSlides} />
 
       {/* 3. Shop by Premium Categories — Exclusive & Luxury Range */}
       <section className="section-compact surface-ivory" aria-labelledby="premium-category-heading">

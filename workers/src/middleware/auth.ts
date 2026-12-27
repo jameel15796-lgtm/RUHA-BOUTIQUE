@@ -67,13 +67,42 @@ export async function verifyBearerJwt(
   }
 }
 
-export async function isProfileAdmin(sub: string, env: WorkerEnv): Promise<boolean> {
+export interface AdminAccessProfile {
+  role: 'user' | 'staff' | 'admin';
+  permissions: Record<string, boolean>;
+}
+
+export async function getAdminAccessProfile(
+  sub: string,
+  env: WorkerEnv,
+): Promise<AdminAccessProfile | null> {
   const res = await supabaseAdminRequest(
     env,
-    `/rest/v1/profiles?id=eq.${encodeURIComponent(sub)}&select=role&limit=1`,
+    `/rest/v1/profiles?id=eq.${encodeURIComponent(sub)}&select=role,permissions&limit=1`,
     { method: 'GET' },
   );
-  if (!res.ok) return false;
-  const rows = (await res.json()) as Array<{ role?: string }>;
-  return rows[0]?.role === 'admin';
+  if (!res.ok) return null;
+  const rows = (await res.json()) as Array<{ role?: string; permissions?: Record<string, boolean> }>;
+  const row = rows[0];
+  if (!row?.role) return null;
+  if (row.role !== 'admin' && row.role !== 'staff' && row.role !== 'user') return null;
+  return {
+    role: row.role,
+    permissions: row.permissions && typeof row.permissions === 'object' ? row.permissions : {},
+  };
+}
+
+export function hasPermission(profile: AdminAccessProfile | null, perm: string): boolean {
+  if (!profile) return false;
+  if (profile.role === 'admin') return true;
+  if (profile.role === 'staff') {
+    const val = profile.permissions[perm] as unknown;
+    return val === true || val === 'true';
+  }
+  return false;
+}
+
+export async function isProfileAdmin(sub: string, env: WorkerEnv): Promise<boolean> {
+  const profile = await getAdminAccessProfile(sub, env);
+  return profile?.role === 'admin';
 }

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Ruler, X } from 'lucide-react';
-import { GarmentSize } from '../data/catalog';
+import { type GarmentSize, STANDARD_GARMENT_SIZES } from '../types/commerce';
+import { getDisplaySizeLabel } from '../lib/commerce';
 import { EASE_SILK, SPRING_SNAPPY, SQUASH_STRETCH_TAP } from '../motion/principles';
 
 interface SizeGuideDrawerProps {
   open: boolean;
   onClose: () => void;
   selectedSize?: GarmentSize;
+  availableSizes?: GarmentSize[];
+  disabledSizes?: string[];
   onSelectSize?: (size: GarmentSize) => void;
   collection?: string;
 }
@@ -15,7 +18,7 @@ interface SizeGuideDrawerProps {
 type MeasureUnit = 'in' | 'cm';
 
 const MEASUREMENT_TABLE: Array<{
-  size: GarmentSize;
+  size: string;
   ukUs: string;
   bustIn: string;
   bustCm: string;
@@ -24,36 +27,15 @@ const MEASUREMENT_TABLE: Array<{
   hipIn: string;
   hipCm: string;
 }> = [
-  {
-    size: 'Small',
-    ukUs: 'UK 6–8 / US 2–4',
-    bustIn: '32–34',
-    bustCm: '81–86',
-    waistIn: '26–28',
-    waistCm: '66–71',
-    hipIn: '35–37',
-    hipCm: '89–94',
-  },
-  {
-    size: 'Medium',
-    ukUs: 'UK 10–12 / US 6–8',
-    bustIn: '35–37',
-    bustCm: '89–94',
-    waistIn: '29–31',
-    waistCm: '74–79',
-    hipIn: '38–40',
-    hipCm: '97–102',
-  },
-  {
-    size: 'Large',
-    ukUs: 'UK 14–16 / US 10–12',
-    bustIn: '38–41',
-    bustCm: '97–104',
-    waistIn: '32–35',
-    waistCm: '81–89',
-    hipIn: '41–44',
-    hipCm: '104–112',
-  },
+  { size: 'XS', ukUs: 'UK 4–6 / US 0–2', bustIn: '31–32', bustCm: '79–81', waistIn: '24–25', waistCm: '61–64', hipIn: '34–35', hipCm: '86–89' },
+  { size: 'S', ukUs: 'UK 6–8 / US 2–4', bustIn: '33–34', bustCm: '84–86', waistIn: '26–28', waistCm: '66–71', hipIn: '36–37', hipCm: '91–94' },
+  { size: 'M', ukUs: 'UK 10–12 / US 6–8', bustIn: '35–37', bustCm: '89–94', waistIn: '29–31', waistCm: '74–79', hipIn: '38–40', hipCm: '97–102' },
+  { size: 'L', ukUs: 'UK 14 / US 10', bustIn: '38–40', bustCm: '97–102', waistIn: '32–34', waistCm: '81–86', hipIn: '41–43', hipCm: '104–109' },
+  { size: 'XL', ukUs: 'UK 16 / US 12', bustIn: '41–42', bustCm: '104–107', waistIn: '35–36', waistCm: '89–91', hipIn: '44–45', hipCm: '112–114' },
+  { size: 'XXL', ukUs: 'UK 18 / US 14', bustIn: '43–44', bustCm: '109–112', waistIn: '37–39', waistCm: '94–99', hipIn: '46–48', hipCm: '117–122' },
+  { size: '3XL', ukUs: 'UK 20 / US 16', bustIn: '45–47', bustCm: '114–119', waistIn: '40–42', waistCm: '102–107', hipIn: '49–51', hipCm: '124–130' },
+  { size: '4XL', ukUs: 'UK 22 / US 18', bustIn: '48–50', bustCm: '122–127', waistIn: '43–45', waistCm: '109–114', hipIn: '52–54', hipCm: '132–137' },
+  { size: '5XL', ukUs: 'UK 24 / US 20', bustIn: '51–53', bustCm: '130–135', waistIn: '46–48', waistCm: '117–122', hipIn: '55–57', hipCm: '140–145' },
 ];
 
 const HOW_TO_MEASURE = [
@@ -71,7 +53,7 @@ const HOW_TO_MEASURE = [
   },
   {
     part: 'Garment Length',
-    tip: 'Note preferred tunic, skirt, or saree blouse length along with heel height in your enquiry.',
+    tip: 'Note preferred tunic, skirt, or saree blouse length along with heel height for tailored orders.',
   },
 ];
 
@@ -79,6 +61,8 @@ export function SizeGuideDrawer({
   open,
   onClose,
   selectedSize,
+  availableSizes,
+  disabledSizes = [],
   onSelectSize,
   collection,
 }: SizeGuideDrawerProps) {
@@ -97,6 +81,10 @@ export function SizeGuideDrawer({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose]);
+
+  const normalizedSelected = selectedSize ? getDisplaySizeLabel(selectedSize) : undefined;
+  const quickSizes: GarmentSize[] =
+    availableSizes && availableSizes.length > 0 ? availableSizes : [...STANDARD_GARMENT_SIZES];
 
   return (
     <AnimatePresence>
@@ -129,7 +117,7 @@ export function SizeGuideDrawer({
                     Size &amp; Fit Guide
                   </h2>
                   <p className="caption-meta" style={{ fontSize: '0.64rem' }}>
-                    {collection ? `${collection} — Indicative Reference` : 'Indicative Body Measurements'}
+                    {collection ? `${collection} — XS to 5XL Reference` : 'XS to 5XL Indicative Body Measurements'}
                   </p>
                 </div>
               </div>
@@ -146,9 +134,10 @@ export function SizeGuideDrawer({
             {/* Body */}
             <div className="size-drawer__body">
               <p className="prose-body" style={{ fontSize: 'var(--text-xs)', lineHeight: 1.65 }}>
-                These measurements serve as an indicative body-size guide for Small, Medium, and
-                Large directions. Final garment ease differs by silhouette and is confirmed
-                personally during your enquiry before any order is accepted.
+                Indicative body-size chart spanning <strong>XS to 5XL</strong>. Available sizes are
+                configured individually per product. For sarees, choose <strong>Free Size</strong>,{' '}
+                <strong>Unstitched Blouse</strong>, or a tailored <strong>Blouse XS–5XL</strong>{' '}
+                option. Custom-made sizing is available via WhatsApp enquiry.
               </p>
 
               {/* Unit Toggle */}
@@ -202,7 +191,7 @@ export function SizeGuideDrawer({
                   </thead>
                   <tbody>
                     {MEASUREMENT_TABLE.map((row) => {
-                      const isSelected = selectedSize === row.size;
+                      const isSelected = normalizedSelected === row.size;
                       return (
                         <tr
                           key={row.size}
@@ -226,40 +215,47 @@ export function SizeGuideDrawer({
                 </table>
               </div>
 
-              {/* Quick Select Action */}
+              {/* Quick Select Action (scoped to current product's configured sizes) */}
               {onSelectSize && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <span className="field-label" style={{ fontSize: '0.68rem' }}>
-                    Choose Preferred Size
+                    Choose Available Size
                   </span>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
-                    {(['Small', 'Medium', 'Large'] as GarmentSize[]).map((size) => {
-                      const active = selectedSize === size;
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(68px, 1fr))', gap: '0.45rem' }}>
+                    {quickSizes.map((size) => {
+                      const display = getDisplaySizeLabel(size);
+                      const active = normalizedSelected === display;
+                      const isDisabled = disabledSizes.includes(size);
                       return (
                         <motion.button
                           key={size}
                           type="button"
+                          disabled={isDisabled}
                           onClick={() => {
+                            if (isDisabled) return;
                             onSelectSize(size);
                             onClose();
                           }}
-                          whileTap={SQUASH_STRETCH_TAP}
+                          whileTap={isDisabled ? undefined : SQUASH_STRETCH_TAP}
                           style={{
-                            minHeight: 42,
+                            minHeight: 40,
                             border: active ? '1.5px solid var(--espresso)' : '1px solid var(--stone)',
                             backgroundColor: active ? 'var(--espresso)' : 'transparent',
-                            color: active ? 'var(--ivory)' : 'var(--espresso)',
+                            color: active ? 'var(--ivory)' : isDisabled ? 'var(--stone)' : 'var(--espresso)',
+                            textDecoration: isDisabled ? 'line-through' : 'none',
+                            opacity: isDisabled ? 0.55 : 1,
+                            cursor: isDisabled ? 'not-allowed' : 'pointer',
                             fontSize: '0.68rem',
                             fontWeight: 500,
-                            letterSpacing: '0.12em',
+                            letterSpacing: '0.08em',
                             textTransform: 'uppercase',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '0.35rem',
+                            gap: '0.25rem',
                           }}
                         >
-                          <span>{size}</span>
+                          <span>{display}</span>
                           {active && <Check size={12} strokeWidth={2} />}
                         </motion.button>
                       );
@@ -290,9 +286,8 @@ export function SizeGuideDrawer({
               {/* Fit Note */}
               <div className="preview-notice-bar" style={{ padding: '0.85rem 1rem' }}>
                 <p style={{ fontSize: '0.72rem' }}>
-                  <strong>Between sizes?</strong> For structured occasion suits and fitted bridal
-                  bodices, share your bust, waist, and preferred length in the enquiry form or on
-                  WhatsApp for personal guidance.
+                  <strong>Custom sizing or between sizes?</strong> Share your bust, waist, hip, and
+                  preferred length on WhatsApp for made-to-order tailoring guidance.
                 </p>
               </div>
             </div>

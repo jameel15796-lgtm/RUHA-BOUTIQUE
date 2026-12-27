@@ -49,22 +49,30 @@ const POLICY_CONTENT: Record<
     ],
   },
   shipping: {
-    title: 'Shipping & Returns',
-    eyebrow: 'Policy Status',
+    title: 'Shipping, Returns & Exchanges',
+    eyebrow: 'Store Policies',
     notice:
-      'Detailed international courier partners, dispatch timelines, duties, and return policies are awaiting final business confirmation and are not claimed as active here.',
+      'Final courier partners, dispatch windows, and exact return eligibility day-counts are confirmed prior to live order activation. Online payment only — Cash on Delivery (COD) is not available.',
     sections: [
       {
-        heading: 'International Enquiries',
-        body: 'RUHA BOUTIQUE welcomes enquiries from the United Kingdom, United States, Canada, Australia, India, and international diaspora communities. Shipping feasibility, destination charges, and customs considerations are confirmed individually before any order proceeds.',
+        heading: 'Payment Policy (Online Payment Only)',
+        body: 'RUHA BOUTIQUE accepts online payments only once the payment gateway is active. Cash on Delivery (COD) is not offered. No order is marked as paid or processed for dispatch until payment is verified securely by the server.',
       },
       {
-        heading: 'Delivery Timelines',
-        body: 'Because handcrafted and made-to-order garments vary depending on embroidery complexity and tailoring adjustments, no fixed delivery timeframe is promised prior to personal confirmation.',
+        heading: 'Returns & Exchanges',
+        body: 'Customers may submit order-linked return or exchange requests directly from their verified account page (/account). Eligible items must remain unworn, unwashed, unaltered, and returned with original tags and packaging. Final return/exchange window terms are confirmed in writing before order confirmation.',
       },
       {
-        heading: 'Returns & Alterations',
-        body: 'Final return, exchange, and alteration terms will be published here once confirmed by the business and shared explicitly prior to confirming any purchase.',
+        heading: 'Custom-Made, Tailored & Bridal Orders',
+        body: 'Custom-made, altered, or bespoke bridal garments tailored to individual measurements are generally non-returnable unless received damaged or incorrect. Please double-check your size using the XS–5XL Size Guide or confirm measurements on WhatsApp before ordering.',
+      },
+      {
+        heading: 'Damaged or Incorrect Items',
+        body: 'If an order arrives damaged or incorrect, submit a return/exchange request through your Account page linked to your order number with clear details so our team can review and resolve it promptly.',
+      },
+      {
+        heading: 'Shipping & International Enquiries',
+        body: 'RUHA BOUTIQUE serves India, the United Kingdom, United States, Canada, Australia, and international destinations. Exact dispatch timelines, shipping charges, and customs duties depend on tailoring requirements and destination and are confirmed before order completion.',
       },
     ],
   },

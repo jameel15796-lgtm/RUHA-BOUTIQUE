@@ -1,0 +1,231 @@
+/* ============================================================
+   RUHA BOUTIQUE — Admin Panel Design System
+   Uses existing ivory, deep brown, cream, and muted gold tokens.
+   ============================================================ */
+
+.admin-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr;
+  background-color: var(--cream);
+  color: var(--espresso);
+}
+
+@media (min-width: 960px) {
+  .admin-shell {
+    grid-template-columns: 248px 1fr;
+  }
+}
+
+.admin-sidebar {
+  background-color: var(--espresso-deep);
+  color: var(--ivory);
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 0.9rem;
+  gap: 1.25rem;
+}
+
+.admin-sidebar__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0 0.65rem 1rem;
+  border-bottom: 1px solid rgba(213, 186, 148, 0.22);
+}
+
+.admin-sidebar__nav {
+  display: flex;
+  flex-direction: row;
+  overflow-x: auto;
+  gap: 0.25rem;
+}
+
+@media (min-width: 960px) {
+  .admin-sidebar__nav {
+    flex-direction: column;
+    overflow-x: visible;
+    flex: 1;
+  }
+}
+
+.admin-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: rgba(250, 246, 240, 0.74);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: left;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.admin-nav-btn:hover {
+  background-color: rgba(250, 246, 240, 0.08);
+  color: var(--ivory);
+}
+
+.admin-nav-btn--active {
+  background-color: rgba(181, 146, 100, 0.22);
+  color: var(--champagne-light);
+  font-weight: 500;
+}
+
+.admin-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-topbar {
+  background-color: var(--ivory-elevated);
+  border-bottom: 1px solid var(--cream-deep);
+  padding: 0.9rem clamp(1rem, 3vw, 2rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-content {
+  padding: clamp(1rem, 3vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 1380px;
+  width: 100%;
+}
+
+.admin-card {
+  background-color: var(--ivory-elevated);
+  border: 1px solid var(--cream-deep);
+  border-radius: 8px;
+  padding: clamp(1rem, 2.2vw, 1.5rem);
+}
+
+.admin-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+}
+
+.admin-stat {
+  background-color: var(--ivory-elevated);
+  border: 1px solid var(--cream-deep);
+  border-radius: 8px;
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin-stat__label {
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--umber);
+}
+
+.admin-stat__value {
+  font-family: var(--font-serif);
+  font-size: 1.85rem;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--espresso);
+}
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.admin-table th {
+  text-align: left;
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--umber);
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--cream-deep);
+  white-space: nowrap;
+}
+
+.admin-table td {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid rgba(232, 220, 203, 0.55);
+  vertical-align: middle;
+}
+
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.admin-badge--green { background: rgba(54, 82, 62, 0.12); color: var(--success); }
+.admin-badge--gold { background: rgba(181, 146, 100, 0.18); color: var(--espresso-soft); }
+.admin-badge--red { background: rgba(125, 41, 48, 0.12); color: var(--error); }
+.admin-badge--muted { background: var(--cream); color: var(--umber); }
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-toast {
+  padding: 0.7rem 1rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  border: 1px solid var(--cream-deep);
+  background: var(--ivory);
+}
+
+.admin-toast--ok { border-color: var(--success); color: var(--success); }
+.admin-toast--err { border-color: var(--error); color: var(--error); }
+
+.admin-btn-sm {
+  min-height: 32px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--stone);
+  border-radius: 4px;
+  background: var(--ivory);
+  color: var(--espresso);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.admin-btn-sm:hover {
+  border-color: var(--espresso);
+}
+
+.admin-btn-sm--danger {
+  border-color: rgba(125, 41, 48, 0.35);
+  color: var(--error);
+}

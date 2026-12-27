@@ -1,12 +1,17 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { CREATIONS } from '../data/catalog';
+import type { CreationItem } from '../data/catalog';
+import { useCatalog } from '../context/CatalogContext';
 
 /**
  * Resolves a sensible parent fallback route when a customer lands directly on
  * an inner page via external link, bookmark, or fresh tab with no in-app history.
  */
-function resolveFallbackPath(pathname: string, search: string): string {
+function resolveFallbackPath(
+  pathname: string,
+  search: string,
+  findBySlug: (slug: string | undefined) => CreationItem | undefined,
+): string {
   const params = new URLSearchParams(search);
   const sub = params.get('sub');
   const length = params.get('length');
@@ -33,7 +38,7 @@ function resolveFallbackPath(pathname: string, search: string): string {
 
   if (pathname.startsWith('/product/')) {
     const slug = pathname.slice('/product/'.length);
-    const creation = CREATIONS.find((c) => c.slug === slug);
+    const creation = findBySlug(slug);
     if (creation) {
       if (creation.subcategory === 'printed-dresses') {
         return creation.dressLength
@@ -73,6 +78,7 @@ function resolveFallbackPath(pathname: string, search: string): string {
 export function BackNavigation() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { findBySlug } = useCatalog();
 
   // Never display a Back button on the homepage
   if (location.pathname === '/') {
@@ -92,7 +98,7 @@ export function BackNavigation() {
       return;
     }
 
-    const fallback = resolveFallbackPath(location.pathname, location.search);
+    const fallback = resolveFallbackPath(location.pathname, location.search, findBySlug);
     if (fallback === location.pathname + location.search) {
       navigate('/', { replace: true });
     } else {

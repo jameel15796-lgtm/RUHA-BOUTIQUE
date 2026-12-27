@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, MessageCircle, ShoppingBag, User, X } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
 import { useEnquiryBag } from '../context/EnquiryBagContext';
+import { useAuth } from '../context/AuthContext';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import {
   buildWhatsAppCollectionMessage,
@@ -22,6 +23,7 @@ export function AccountModal({
 }) {
   const { savedIds, setDrawerOpen: setWishlistOpen } = useWishlist();
   const { count: bagCount, setDrawerOpen: setBagOpen } = useEnquiryBag();
+  const { isAuthenticated, profile } = useAuth();
   const siteConfig = useSiteConfig();
 
   const waNumber = resolveWhatsAppNumber(siteConfig.whatsapp);
@@ -77,7 +79,7 @@ export function AccountModal({
                     Client Concierge
                   </h2>
                   <p className="caption-meta" style={{ fontSize: '0.6rem', color: 'var(--champagne)' }}>
-                    Guest Browsing Active
+                    {isAuthenticated ? profile?.email || 'Signed In' : 'Sign In / Register Required to Order'}
                   </p>
                 </div>
               </div>
@@ -92,9 +94,9 @@ export function AccountModal({
             </div>
 
             <p className="prose-body" style={{ fontSize: 'var(--text-xs)', lineHeight: 1.65 }}>
-              Registered client accounts (Google &amp; email sign-in synced with Supabase) will
-              activate once authentication keys are connected for launch. Right now, your saved
-              pieces and enquiry bag are stored securely in this browser.
+              {isAuthenticated
+                ? 'Your account is verified via Email OTP. View orders, track payments, or submit return/exchange requests from your account page.'
+                : 'Register or sign in with your email address (verified via OTP) and mobile number before placing an online order.'}
             </p>
 
             <div className="account-modal__actions">
@@ -130,6 +132,14 @@ export function AccountModal({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              <Link
+                to="/account"
+                onClick={onClose}
+                className="btn btn-primary"
+                style={{ width: '100%' }}
+              >
+                {isAuthenticated ? 'Open My Account & Orders' : 'Sign In / Register (Email OTP)'}
+              </Link>
               {waUrl && (
                 <a
                   href={waUrl}
