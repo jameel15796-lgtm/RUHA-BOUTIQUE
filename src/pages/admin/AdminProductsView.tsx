@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Archive,
@@ -21,12 +21,15 @@ import {
 } from 'lucide-react';
 import type { SupabaseSession } from '../../lib/supabaseAuth';
 import {
+  allocateNextSku,
   deleteProductMediaFile,
   deleteProductPermanently,
   fetchAdminProducts,
   fetchAllCollections,
   fetchCustomColours,
+  fetchNextSkuPreview,
   getPublicMediaUrl,
+  isDuplicateSkuError,
   isMediaPreviewConfigured,
   isMediaUploadConfigured,
   reorderProductMedia,
@@ -36,6 +39,7 @@ import {
   updateProductMediaMetadata,
   uploadProductMediaFile,
 } from '../../lib/adminApi';
+import { getSkuPrefixForCategory } from '../../lib/skuGenerator';
 import { downloadCsvTemplate, parseProductsCsv, slugifyProductName } from '../../lib/csvImport';
 import { formatPriceMinor } from '../../lib/commerce';
 import {
@@ -102,6 +106,10 @@ export function AdminProductsView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
+  const [skuAutoMode, setSkuAutoMode] = useState(true);
+  const [skuLoading, setSkuLoading] = useState(false);
+  const [skuPreviewError, setSkuPreviewError] = useState('');
+  const skuRequestIdRef = useRef(0);
   const [slug, setSlug] = useState('');
   const [department, setDepartment] = useState<'clothing' | 'jewellery' | 'accessories'>('clothing');
   const [division, setDivision] = useState<'everyday' | 'signature' | ''>('signature');
@@ -185,6 +193,10 @@ export function AdminProductsView({
     setEditingId(null);
     setName('');
     setSku('');
+    setSkuAutoMode(true);
+    setSkuLoading(false);
+    setSkuPreviewError('');
+    skuRequestIdRef.current += 1;
     setSlug('');
     setDepartment('clothing');
     setDivision('signature');
@@ -241,7 +253,10 @@ export function AdminProductsView({
   const openEdit = (p: AdminProductRow, duplicate = false) => {
     setEditingId(duplicate ? null : p.id);
     setName(duplicate ? `${p.name} (Copy)` : p.name);
-    setSku(duplicate ? `${p.reference_code}-COPY` : p.reference_code);
+    setSku(duplicate ? '' : p.reference_code);
+    setSkuAutoMode(duplicate);
+    setSkuLoading(false);
+    setSkuPreviewError('');
     setSlug(duplicate ? '' : p.slug);
     setDepartment(p.department);
     setDivision(p.division || '');
@@ -253,6 +268,9 @@ export function AdminProductsView({
       const validOpts = getSubcategoryOptionsForCategory(dupCol, p.division || '');
       const matched = validOpts.find((o) => o.slug === (p.subcategory || ''));
       setSubcategory(matched ? matched.slug : validOpts[0]?.slug || dupCol?.slug || '');
+      if (dupCol) {
+        void previewSkuForCategory(dupCol);
+      }
     } else {
       setSubcategory(p.subcategory || '');
     }
@@ -324,6 +342,7 @@ export function AdminProductsView({
     if (currentCol && !isCollectionCompatible(currentCol, nextDept, nextDiv)) {
       setCollectionId('');
       setSubcategory('');
+      if (!editingId && skuAutoMode) setSku('');
     } else if (currentCol) {
       const validSubs = getSubcategoryOptionsForCategory(currentCol, nextDiv);
       if (!validSubs.some((s) => s.slug === subcategory)) {
@@ -331,6 +350,7 @@ export function AdminProductsView({
       }
     } else {
       setSubcategory('');
+      if (!editingId && skuAutoMode) setSku('');
     }
     if (!editingId && nextDept === 'jewellery') {
       setVariants(
@@ -352,6 +372,7 @@ export function AdminProductsView({
     if (currentCol && !isCollectionCompatible(currentCol, department, nextDiv)) {
       setCollectionId('');
       setSubcategory('');
+      if (!editingId && skuAutoMode) setSku('');
     } else if (currentCol) {
       const preserved =
         editingId && currentCol.id === originalCollectionId ? originalSubcategory : undefined;
@@ -361,6 +382,7 @@ export function AdminProductsView({
       }
     } else {
       setSubcategory('');
+      if (!editingId && skuAutoMode) setSku('');
     }
   };
 
@@ -473,10 +495,45 @@ export function AdminProductsView({
     setVariants((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const previewSkuForCategory = useCallback(async (cat: AdminCollectionRow, force = false) => {
+    if (!force && (editingId || !skuAutoMode)) return;
+    const reqId = ++skuRequestIdRef.current;
+    const prefix = getSkuPrefixForCategory(cat);
+    setSkuLoading(true);
+    setSkuPreviewError('');
+    try {
+      const nextSku = await fetchNextSkuPreview(session, prefix);
+      if (skuRequestIdRef.current !== reqId) return;
+      setSku(nextSku);
+      setSkuAutoMode(true);
+      setSkuPreviewError('');
+    } catch (err) {
+      if (skuRequestIdRef.current !== reqId) return;
+      const msg = err instanceof Error ? err.message : 'Could not preview next SKU.';
+      setSkuPreviewError(msg);
+      onNotify(msg, 'err');
+    } finally {
+      if (skuRequestIdRef.current === reqId) {
+        setSkuLoading(false);
+      }
+    }
+  }, [editingId, skuAutoMode, session, onNotify]);
+
+  // Ensure an initially pre-selected category in Add New Product mode immediately populates SKU.
+  useEffect(() => {
+    if (!editorOpen || editingId || !selectedCategory || !skuAutoMode) return;
+    if (sku.trim() || skuLoading || skuPreviewError) return;
+    void previewSkuForCategory(selectedCategory);
+  }, [editorOpen, editingId, selectedCategory, skuAutoMode, sku, skuLoading, skuPreviewError, previewSkuForCategory]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !sku.trim() || !collectionId) {
-      onNotify('Name, SKU, and Category are required.', 'err');
+    if (!name.trim() || !collectionId) {
+      onNotify('Product Name and Category are required.', 'err');
+      return;
+    }
+    if (editingId && !sku.trim()) {
+      onNotify('SKU / Reference is required when editing a product.', 'err');
       return;
     }
     const baseMinor = priceMajor.trim() ? Math.round(Number(priceMajor) * 100) : null;
@@ -507,58 +564,87 @@ export function AdminProductsView({
 
     setBusy(true);
     try {
-      const saved = await saveProductWithVariants(
-        session,
-        {
-          id: editingId || undefined,
-          reference_code: sku.trim().toUpperCase(),
-          slug: slug.trim() || slugifyProductName(name, sku),
-          collection_id: collectionId,
-          name: name.trim(),
-          department,
-          division: division || null,
-          subcategory:
-            subcategory.trim() ||
-            getDefaultSubcategoryForCategory(selectedCategory, division) ||
-            selectedCategory?.slug ||
-            null,
-          color_summary: formatColourSummary(selectedColours),
-          colors: selectedColours,
-          dress_length: dressLength || null,
-          short_note: shortNote.trim(),
-          description: description.trim(),
-          craftsmanship_note: craftsmanshipNote.trim(),
-          fabric_status: fabricStatus.trim() || 'Confirmed upon enquiry',
-          embroidery_status: embroideryStatus.trim() || 'Confirmed upon enquiry',
-          care_instructions: careInstructions.trim(),
-          price_minor: baseMinor,
-          sale_price_minor: saleMinor,
-          currency_code: currencyCode,
-          low_stock_threshold: Math.max(0, Math.floor(Number(lowStockThreshold) || 3)),
-          track_inventory: trackInventory,
-          sale_mode: saleMode,
-          wholesale_min_qty:
-            saleMode === 'wholesale' && wholesaleMinQty.trim()
-              ? Math.max(1, Math.floor(Number(wholesaleMinQty)))
-              : null,
-          is_published: isPublished,
-          is_featured: isFeatured,
-          is_best_seller: isBestSeller,
-        },
-        cleanVariants.map(
-          (v, idx): Omit<AdminVariantRow, 'product_id'> => ({
-            id: v.id,
-            sku: v.sku.trim() || undefined,
-            size_label: v.size_label.trim(),
-            price_minor: v.price_major.trim() ? Math.round(Number(v.price_major) * 100) : null,
-            currency_code: currencyCode,
-            stock_quantity: v.unlimited_stock ? null : Math.max(0, Math.floor(Number(v.stock_quantity) || 0)),
-            sort_order: idx,
-            is_active: v.is_active,
-          }),
-        ),
-        removedVariantIds,
-      );
+      const skuPrefix = getSkuPrefixForCategory(selectedCategory);
+      const useAutoAllocation = !editingId && (skuAutoMode || !sku.trim());
+      let activeSku = sku.trim().toUpperCase();
+      let saved: AdminProductRow | null = null;
+
+      // Retry up to 5 times if two admins simultaneously allocate the same auto SKU.
+      const maxAttempts = useAutoAllocation ? 5 : 1;
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        if (useAutoAllocation) {
+          activeSku = await allocateNextSku(session, skuPrefix);
+          setSku(activeSku);
+        }
+        try {
+          saved = await saveProductWithVariants(
+            session,
+            {
+              id: editingId || undefined,
+              reference_code: activeSku,
+              slug: slug.trim() || slugifyProductName(name, activeSku),
+              collection_id: collectionId,
+              name: name.trim(),
+              department,
+              division: division || null,
+              subcategory:
+                subcategory.trim() ||
+                getDefaultSubcategoryForCategory(selectedCategory, division) ||
+                selectedCategory?.slug ||
+                null,
+              color_summary: formatColourSummary(selectedColours),
+              colors: selectedColours,
+              dress_length: dressLength || null,
+              short_note: shortNote.trim(),
+              description: description.trim(),
+              craftsmanship_note: craftsmanshipNote.trim(),
+              fabric_status: fabricStatus.trim() || 'Confirmed upon enquiry',
+              embroidery_status: embroideryStatus.trim() || 'Confirmed upon enquiry',
+              care_instructions: careInstructions.trim(),
+              price_minor: baseMinor,
+              sale_price_minor: saleMinor,
+              currency_code: currencyCode,
+              low_stock_threshold: Math.max(0, Math.floor(Number(lowStockThreshold) || 3)),
+              track_inventory: trackInventory,
+              sale_mode: saleMode,
+              wholesale_min_qty:
+                saleMode === 'wholesale' && wholesaleMinQty.trim()
+                  ? Math.max(1, Math.floor(Number(wholesaleMinQty)))
+                  : null,
+              is_published: isPublished,
+              is_featured: isFeatured,
+              is_best_seller: isBestSeller,
+            },
+            cleanVariants.map(
+              (v, idx): Omit<AdminVariantRow, 'product_id'> => ({
+                id: v.id,
+                sku: v.sku.trim() || undefined,
+                size_label: v.size_label.trim(),
+                price_minor: v.price_major.trim() ? Math.round(Number(v.price_major) * 100) : null,
+                currency_code: currencyCode,
+                stock_quantity: v.unlimited_stock ? null : Math.max(0, Math.floor(Number(v.stock_quantity) || 0)),
+                sort_order: idx,
+                is_active: v.is_active,
+              }),
+            ),
+            removedVariantIds,
+          );
+          break;
+        } catch (saveErr) {
+          if (isDuplicateSkuError(saveErr)) {
+            if (useAutoAllocation && attempt < maxAttempts) {
+              continue;
+            }
+            throw new Error(
+              `SKU "${activeSku}" already exists. Enter a unique SKU or click Regenerate.`,
+            );
+          }
+          throw saveErr;
+        }
+      }
+      if (!saved) {
+        throw new Error('Could not assign a unique SKU after multiple attempts. Please try again.');
+      }
 
       // Upload newly selected images securely to Cloudflare R2 via Workers
       if (pendingFiles.length > 0) {
@@ -1008,7 +1094,63 @@ export function AdminProductsView({
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.8rem' }}>
               <label className="field-group"><span className="field-label">Product Name *</span><input className="field-input" required value={name} onChange={(e) => setName(e.target.value)} /></label>
-              <label className="field-group"><span className="field-label">SKU / Reference *</span><input className="field-input" required value={sku} onChange={(e) => setSku(e.target.value)} /></label>
+              <label className="field-group">
+                <span className="field-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
+                  <span>
+                    SKU / Reference *
+                    {!editingId && sku.trim() && (
+                      <span className={`desc-status-badge ${skuAutoMode ? 'desc-status-badge--suggested' : 'desc-status-badge--custom'}`}>
+                        {skuAutoMode ? 'Auto' : 'Manual'}
+                      </span>
+                    )}
+                  </span>
+                  {!editingId && selectedCategory && (
+                    <button
+                      type="button"
+                      className="admin-btn-sm"
+                      style={{ minHeight: 22, padding: '0.1rem 0.4rem', fontSize: '0.58rem' }}
+                      disabled={skuLoading}
+                      onClick={() => void previewSkuForCategory(selectedCategory, true)}
+                      title="Generate next available SKU for selected category"
+                    >
+                      <RefreshCw size={10} /> {skuLoading ? '…' : 'Auto SKU'}
+                    </button>
+                  )}
+                </span>
+                <input
+                  className="field-input"
+                  required={Boolean(editingId) || !skuAutoMode}
+                  value={sku}
+                  placeholder={
+                    editingId
+                      ? ''
+                      : skuLoading && selectedCategory
+                        ? `Generating RUH-${getSkuPrefixForCategory(selectedCategory)}-…`
+                        : 'Select category to auto-generate'
+                  }
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setSku(nextVal);
+                    setSkuPreviewError('');
+                    if (!editingId) {
+                      setSkuAutoMode(nextVal.trim() === '');
+                    }
+                  }}
+                />
+                {!editingId && skuPreviewError && selectedCategory && (
+                  <span style={{ fontSize: '0.66rem', color: 'var(--error)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <span>{skuPreviewError}</span>
+                    <button
+                      type="button"
+                      className="admin-btn-sm"
+                      style={{ minHeight: 20, padding: '0.05rem 0.35rem', fontSize: '0.58rem' }}
+                      onClick={() => void previewSkuForCategory(selectedCategory, true)}
+                    >
+                      Retry
+                    </button>
+                  </span>
+                )}
+              </label>
               <label className="field-group"><span className="field-label">URL Slug (auto if blank)</span><input className="field-input" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="auto-generated-from-name" /></label>
               <label className="field-group"><span className="field-label">Department *</span>
                 <select className="field-select" value={department} onChange={(e) => handleDepartmentChange(e.target.value as typeof department)}>
@@ -1040,8 +1182,14 @@ export function AdminProductsView({
                         setSubcategory(getDefaultSubcategoryForCategory(picked, division));
                       }
                       applyDescriptionTemplate(picked.slug);
+                      if (!editingId) {
+                        void previewSkuForCategory(picked);
+                      }
                     } else {
                       setSubcategory('');
+                      if (!editingId && skuAutoMode) {
+                        setSku('');
+                      }
                     }
                   }}
                 >

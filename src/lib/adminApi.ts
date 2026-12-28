@@ -1,5 +1,6 @@
 import type { SupabaseSession } from './supabaseAuth';
 import { formatColourSummary, normalizeHex, type SavedProductColour } from './colourPalette';
+import { computeNextSku } from './skuGenerator';
 import type {
   AdminAuditLogRow,
   AdminBannerRow,
@@ -303,6 +304,92 @@ export async function reassignProductCategory(
   });
   if (!res.ok) throw new Error(await readSupabaseError(res, 'Failed to reassign product category'));
   await logAdminActivity(session, 'product.category_reassigned', 'products', productId, { collectionId });
+}
+
+// ---------- Category-Based Sequential SKU Allocation ----------
+export function isDuplicateSkuError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /products_reference_code_key|duplicate key.*reference_code|23505|HTTP 409/i.test(msg);
+}
+
+async function fetchExistingSkusForPrefix(
+  session: SupabaseSession,
+  prefix: string,
+): Promise<string[]> {
+  const cleanPrefix = prefix.trim().toUpperCase();
+  const res = await sbFetch(
+    session,
+    `/rest/v1/products?reference_code=ilike.${encodeURIComponent(`RUH-${cleanPrefix}-*`)}&select=reference_code&limit=5000`,
+  );
+  if (!res.ok) throw new Error(await readSupabaseError(res, 'Failed to check existing SKUs'));
+  const rows = (await res.json()) as Array<{ reference_code?: string | null }>;
+  return rows.map((r) => (r.reference_code || '').trim()).filter(Boolean);
+}
+
+let skuPeekRpcAvailable: boolean | null = null;
+let skuAllocateRpcAvailable: boolean | null = null;
+
+/**
+ * Read-only preview of the next sequential SKU for a category prefix.
+ * Uses `peek_next_product_sku` RPC when deployed, and caches 404/missing-RPC
+ * detection so the fallback PostgREST scan runs cleanly with zero repeated 404 noise.
+ */
+export async function fetchNextSkuPreview(
+  session: SupabaseSession,
+  prefix: string,
+): Promise<string> {
+  const cleanPrefix = prefix.trim().toUpperCase();
+  if (skuPeekRpcAvailable !== false) {
+    try {
+      const rpcRes = await sbFetch(session, '/rest/v1/rpc/peek_next_product_sku', {
+        method: 'POST',
+        body: JSON.stringify({ p_prefix: cleanPrefix }),
+      });
+      if (rpcRes.ok) {
+        skuPeekRpcAvailable = true;
+        const value = (await rpcRes.json()) as unknown;
+        if (typeof value === 'string' && value.trim()) return value.trim().toUpperCase();
+      } else if (rpcRes.status === 404) {
+        skuPeekRpcAvailable = false;
+      }
+    } catch {
+      // Fall back to direct read scan below when RPC migration is not yet applied.
+    }
+  }
+  const existing = await fetchExistingSkusForPrefix(session, cleanPrefix);
+  return computeNextSku(cleanPrefix, existing).sku;
+}
+
+/**
+ * Atomically allocates the next unique SKU at Save time.
+ * Uses Postgres row-locked `allocate_next_product_sku` RPC when deployed,
+ * falling back to computing from existing `products.reference_code` (paired
+ * with UNIQUE constraint retry in `AdminProductsView.handleSave`).
+ */
+export async function allocateNextSku(
+  session: SupabaseSession,
+  prefix: string,
+): Promise<string> {
+  const cleanPrefix = prefix.trim().toUpperCase();
+  if (skuAllocateRpcAvailable !== false) {
+    try {
+      const rpcRes = await sbFetch(session, '/rest/v1/rpc/allocate_next_product_sku', {
+        method: 'POST',
+        body: JSON.stringify({ p_prefix: cleanPrefix }),
+      });
+      if (rpcRes.ok) {
+        skuAllocateRpcAvailable = true;
+        const value = (await rpcRes.json()) as unknown;
+        if (typeof value === 'string' && value.trim()) return value.trim().toUpperCase();
+      } else if (rpcRes.status === 404) {
+        skuAllocateRpcAvailable = false;
+      }
+    } catch {
+      // Fall back cleanly if RPC migration has not yet been applied.
+    }
+  }
+  const existing = await fetchExistingSkusForPrefix(session, cleanPrefix);
+  return computeNextSku(cleanPrefix, existing).sku;
 }
 
 // ---------- Products & Variants ----------
