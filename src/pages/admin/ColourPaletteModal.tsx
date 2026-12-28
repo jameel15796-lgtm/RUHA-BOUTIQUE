@@ -172,7 +172,7 @@ export function ColourPaletteModal({
   return (
     <div
       className="drawer-backdrop"
-      style={{ alignItems: 'center', justifyContent: 'center', padding: '0.75rem', zIndex: 130 }}
+      style={{ alignItems: 'center', justifyContent: 'center', padding: '0.75rem', zIndex: 250 }}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
