@@ -58,11 +58,26 @@ export const CATEGORY_SUBCATEGORY_MAP: Readonly<Record<string, readonly Subcateg
     ],
 
     // ---------- Women's Fashion — Regular ----------
+    'regular-lehengas': [
+      { slug: 'regular-lehengas', label: 'Regular Lehenga', divisions: ['everyday'] },
+      { slug: 'affordable-festive', label: 'Festive Daywear', divisions: ['everyday'] },
+    ],
+    'regular-suits': [
+      { slug: 'everyday-suits', label: 'Everyday Suits', divisions: ['everyday'] },
+      { slug: 'kurta-sets', label: 'Kurta Sets', divisions: ['everyday'] },
+      { slug: 'cotton-outfits', label: 'Cotton Outfits', divisions: ['everyday'] },
+      { slug: 'affordable-festive', label: 'Festive Daywear', divisions: ['everyday'] },
+    ],
+    'regular-sarees': [
+      { slug: 'casual-sarees', label: 'Casual Sarees', divisions: ['everyday'] },
+      { slug: 'affordable-festive', label: 'Festive Daywear', divisions: ['everyday'] },
+    ],
     'printed-dresses': [
       { slug: 'printed-dresses', label: 'Printed Dress', divisions: ['everyday'] },
     ],
     anarkali: [
       { slug: 'anarkali', label: 'Anarkali', divisions: ['everyday'] },
+      { slug: 'affordable-festive', label: 'Festive Daywear', divisions: ['everyday'] },
     ],
     dupattas: [
       { slug: 'dupattas', label: 'Dupattas', divisions: ['everyday'] },

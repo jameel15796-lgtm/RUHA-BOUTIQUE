@@ -80,6 +80,56 @@ export const CATEGORY_DESCRIPTION_TEMPLATES: Readonly<Record<string, CategoryDes
     },
 
     // ---------- Women's Fashion — Regular ----------
+    'regular-lehengas': {
+      shortNote:
+        'Easy-to-wear lehenga ensemble designed for intimate celebrations, daytime festivities, and effortless movement.',
+      description:
+        'Created for relaxed celebratory styling, this regular-range lehenga offers graceful flare and comfortable wear for mehendi mornings, family gatherings, and festive occasions. Its balanced proportions pair easily with lightweight jewellery and a softly draped dupatta for polished daytime charm. Style up with statement earrings or keep understated for effortless comfort.',
+      craftsmanshipNote:
+        'Finished with neat seam construction, comfortable waistband shaping, and clean edging along the skirt and dupatta. Exact fabric composition and detailing are confirmed on the garment specification.',
+      careInstructions:
+        'Gentle cold wash or mild dry clean depending on surface detailing. Dry in shade, iron lightly on the reverse side, and store folded in a dry breathable cover.',
+    },
+    'regular-suits': {
+      shortNote:
+        'Comfortable everyday suit balanced for workwear, daytime outings, and intimate festive gatherings.',
+      description:
+        'Tailored for effortless daily dressing, this regular-range suit brings easy movement and clean proportions across everyday suits, kurta sets, cotton outfits, and light festive daywear. Designed to transition smoothly from office hours and casual errands to relaxed family visits, it pairs naturally with minimal earrings, flat sandals, or a light patterned dupatta.',
+      craftsmanshipNote:
+        'Constructed with neat everyday stitching, comfortable fit allowances, and clean neckline and hem finishing. Exact fabric composition and care details are confirmed on the product label.',
+      careInstructions:
+        'Gentle cold hand wash or mild machine wash inside out with similar colours, unless otherwise specified on the label. Dry in shade and press lightly on low heat.',
+    },
+    'regular-sarees': {
+      shortNote:
+        'Lightweight, airy saree shaped for comfortable draping at office hours, daytime events, and casual outings.',
+      description:
+        'Conceived for effortless repeat wear, this casual saree drapes smoothly for relaxed sophistication across workdays, lunches, travel occasions, and intimate celebrations. Its approachable weight and crisp fall pair easily with classic fitted blouses, subtle bangles, and understated daytime earrings.',
+      craftsmanshipNote:
+        'Checked for clean edge finishing, even fall along the pleat line, and neat pallu edging suited to regular wear. Exact weave, fabric composition, and blouse piece details are confirmed on the product sheet.',
+      careInstructions:
+        'Gentle cold wash or mild dry clean depending on the finish stated on the care label. Dry in shade, refold neatly, and iron on low heat from the reverse side.',
+    },
+    anarkali: {
+      shortNote:
+        'Lightweight flared Anarkali silhouette created for graceful everyday wear and intimate gatherings.',
+      description:
+        'Shaped with a comfortable bodice and soft, flowing flare, this regular-range Anarkali offers easy elegance for daytime celebrations, casual dinners, and family occasions. Its balanced drape moves effortlessly through long days while pairing cleanly with slim earrings, flats, or low heels.',
+      craftsmanshipNote:
+        'Assembled with neat panel alignment, balanced flare volume, and smooth seam finishing designed for regular comfort. Exact textile details and decorative accents are confirmed on the product label.',
+      careInstructions:
+        'Gentle cold wash or mild dry clean if decorated. Dry in shade on a shaped hanger or folded flat, and lightly steam or iron on the reverse side.',
+    },
+    dupattas: {
+      shortNote:
+        'Versatile everyday dupatta designed to pair effortlessly with kurta sets, everyday suits, and casual wear.',
+      description:
+        'An adaptable finishing layer for daily wardrobes, this regular-range dupatta complements plain and patterned suits, kurta sets, and relaxed festive outfits. Light enough for comfortable all-day draping, it can be worn pleated neatly, looped softly over one shoulder, or left open for effortless balance.',
+      craftsmanshipNote:
+        'Finished with neat edge hemming and clean border alignment suited to everyday use. Exact fabric composition and dimensions are confirmed on the product specification.',
+      careInstructions:
+        'Gentle cold hand wash separately or mild wash inside a laundry bag, unless the care label specifies dry clean. Dry in shade and press lightly on low heat.',
+    },
     'printed-dresses': {
       shortNote:
         'Easy-to-wear printed dress featuring a balanced silhouette suited to everyday, brunch, and casual outings.',
